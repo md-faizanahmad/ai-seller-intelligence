@@ -30,7 +30,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="flex min-h-full flex-col">
         <QueryProvider>{children}</QueryProvider>
-      </body>{" "}
+      </body>
     </html>
   );
 }
