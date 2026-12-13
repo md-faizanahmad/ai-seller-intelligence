@@ -15,7 +15,8 @@ export class HealthController {
         database: 'connected',
         timestamp: new Date().toISOString(),
       };
-    } catch {
+    } catch (error) {
+      console.error('Database health check failed:', error);
       throw new ServiceUnavailableException({
         status: 'error',
         database: 'disconnected',
