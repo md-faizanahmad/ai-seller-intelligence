@@ -7,6 +7,7 @@ import { HealthModule } from './health/health.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { ProductsModule } from './products/products.module.js';
+import { MarketplacesModule } from './marketplaces/marketplaces.module.js';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { ProductsModule } from './products/products.module.js';
     HealthModule,
     AuthModule,
     ProductsModule,
+    MarketplacesModule,
   ],
   controllers: [AppController],
   providers: [AppService],
