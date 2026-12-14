@@ -2,6 +2,8 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateProductDto } from './dto/create-product.dto.js';
 import { UpdateProductDto } from './dto/update-product.dto.js';
+import { CreateSkuDto } from './dto/create-sku.dto.js';
+import { Prisma } from '@prisma/client';
 
 @Injectable()
 export class ProductsService {
@@ -88,5 +90,29 @@ export class ProductsService {
     return {
       message: 'Product deleted successfully',
     };
+  }
+
+  async createSku(userId: string, productId: string, dto: CreateSkuDto) {
+    const product = await this.prisma.product.findFirst({
+      where: {
+        id: productId,
+        userId,
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    if (!product) {
+      throw new NotFoundException('Product not found');
+    }
+
+    return this.prisma.sKU.create({
+      data: {
+        productId,
+        skuCode: dto.skuCode.trim(),
+        costPrice: new Prisma.Decimal(dto.costPrice),
+      },
+    });
   }
 }
