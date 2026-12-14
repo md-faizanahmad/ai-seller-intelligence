@@ -153,4 +153,30 @@ export class MarketplacesService {
       throw error;
     }
   }
+
+  async remove(userId: string, id: string) {
+    const listing = await this.findOne(userId, id);
+
+    const orderItemCount = await this.prisma.orderItem.count({
+      where: {
+        marketplaceListingId: listing.id,
+      },
+    });
+
+    if (orderItemCount > 0) {
+      throw new ConflictException(
+        'This listing cannot be deleted because it is referenced by historical orders. Set its status to INACTIVE instead.',
+      );
+    }
+
+    await this.prisma.marketplaceListing.delete({
+      where: {
+        id: listing.id,
+      },
+    });
+
+    return {
+      message: 'Marketplace listing deleted successfully',
+    };
+  }
 }
