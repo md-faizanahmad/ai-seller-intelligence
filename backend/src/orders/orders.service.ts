@@ -7,6 +7,7 @@ import { Marketplace, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateOrderDto } from './dto/create-order.dto.js';
 import { ListOrdersQueryDto } from './dto/list-orders-query.dto.js';
+import { UpdateOrderDto } from './dto/update-order.dto.js';
 
 @Injectable()
 export class OrdersService {
@@ -189,5 +190,46 @@ export class OrdersService {
     }
 
     return order;
+  }
+
+  async update(userId: string, id: string, dto: UpdateOrderDto) {
+    await this.findOne(userId, id);
+
+    const { marketplace, externalOrderId, items, ...updateData } = dto;
+
+    if (items !== undefined) {
+      throw new ConflictException(
+        'Order items cannot be modified through this endpoint. A dedicated order-item adjustment workflow is required.',
+      );
+    }
+
+    return this.prisma.order.update({
+      where: {
+        id,
+        userId,
+      },
+      data: {
+        ...updateData,
+        ...(updateData.orderDate !== undefined && {
+          orderDate: new Date(updateData.orderDate),
+        }),
+        ...(updateData.totalAmount !== undefined && {
+          totalAmount: new Prisma.Decimal(updateData.totalAmount.toFixed(2)),
+        }),
+      },
+      include: {
+        items: {
+          include: {
+            marketplaceListing: {
+              select: {
+                id: true,
+                sellerSku: true,
+                marketplace: true,
+              },
+            },
+          },
+        },
+      },
+    });
   }
 }
