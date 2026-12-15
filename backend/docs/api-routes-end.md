@@ -1,36 +1,83 @@
 # Backend API Endpoints
 
-| Module       | Method | Endpoint                     | Role / Access                 |
-| ------------ | ------ | ---------------------------- | ----------------------------- |
-| Auth         | POST   | `/auth/register`             | Public                        |
-| Auth         | POST   | `/auth/login`                | Public                        |
-| Auth         | GET    | `/auth/profile`              | Authenticated                 |
-| Products     | POST   | `/products`                  | Authenticated — own resources |
-| Products     | GET    | `/products`                  | Authenticated — own resources |
-| Products     | GET    | `/products/:id`              | Authenticated — own resources |
-| Products     | PATCH  | `/products/:id`              | Authenticated — own resources |
-| Products     | DELETE | `/products/:id`              | Authenticated — own resources |
-| Products     | POST   | `/products/:id/skus`         | Authenticated — own resources |
-| Marketplaces | POST   | `/marketplaces/listings`     | Authenticated — own resources |
-| Marketplaces | GET    | `/marketplaces/listings`     | Authenticated — own resources |
-| Marketplaces | GET    | `/marketplaces/listings/:id` | Authenticated — own resources |
-| Marketplaces | PATCH  | `/marketplaces/listings/:id` | Authenticated — own resources |
-| Marketplaces | DELETE | `/marketplaces/listings/:id` | Authenticated — own resources |
-| Orders       | POST   | `/orders`                    | Authenticated — own resources |
-| Orders       | GET    | `/orders`                    | Authenticated — own resources |
-| Orders       | GET    | `/orders/:id`                | Authenticated — own resources |
-| Orders       | PATCH  | `/orders/:id`                | Authenticated — own resources |
-| Orders       | DELETE | `/orders/:id`                | Authenticated — own resources |
+## 1. Authentication Module
 
-| Expenses | POST | `/expenses` | Authenticated — own resources |
-| Expenses | GET | `/expenses` | Authenticated — own resources |
-| Expenses | GET | `/expenses/:id` | Authenticated — own resources |
-| Expenses | PATCH | `/expenses/:id` | Authenticated — own resources |
-| Expenses | DELETE | `/expenses/:id` | Authenticated — own resources |
+| Method | Endpoint         | Action   | Role          | Description                          |
+| ------ | ---------------- | -------- | ------------- | ------------------------------------ |
+| POST   | `/auth/register` | Register | Public        | Create a new seller account          |
+| POST   | `/auth/login`    | Login    | Public        | Authenticate seller and generate JWT |
+| GET    | `/auth/profile`  | View     | Authenticated | Get logged-in seller profile         |
 
-## Access Notes
+## 2. Products Module
 
-- **Public:** No JWT required.
-- **Authenticated:** Requires a valid JWT Bearer token.
-- **Own resources:** Users can access and manage only resources belonging to their account.
-- No separate admin or seller role system has been implemented yet.
+| Method | Endpoint             | Action   | Role          | Description            |
+| ------ | -------------------- | -------- | ------------- | ---------------------- |
+| POST   | `/products`          | Add      | Authenticated | Create a new product   |
+| GET    | `/products`          | View All | Authenticated | Get seller's products  |
+| GET    | `/products/:id`      | View One | Authenticated | Get product details    |
+| PATCH  | `/products/:id`      | Edit     | Authenticated | Update product details |
+| DELETE | `/products/:id`      | Delete   | Authenticated | Delete a product       |
+| POST   | `/products/:id/skus` | Add SKU  | Authenticated | Add a SKU to a product |
+
+## 3. Marketplaces Module
+
+| Method | Endpoint                     | Action   | Role          | Description                               |
+| ------ | ---------------------------- | -------- | ------------- | ----------------------------------------- |
+| POST   | `/marketplaces/listings`     | Add      | Authenticated | Create a marketplace listing              |
+| GET    | `/marketplaces/listings`     | View All | Authenticated | Get seller's marketplace listings         |
+| GET    | `/marketplaces/listings/:id` | View One | Authenticated | Get listing details                       |
+| PATCH  | `/marketplaces/listings/:id` | Edit     | Authenticated | Update listing details                    |
+| DELETE | `/marketplaces/listings/:id` | Delete   | Authenticated | Delete a listing if it has no order items |
+
+## 4. Orders Module
+
+| Method | Endpoint      | Action   | Role          | Description                                     |
+| ------ | ------------- | -------- | ------------- | ----------------------------------------------- |
+| POST   | `/orders`     | Add      | Authenticated | Create an order with order items                |
+| GET    | `/orders`     | View All | Authenticated | Get seller's orders with filters and pagination |
+| GET    | `/orders/:id` | View One | Authenticated | Get order details and items                     |
+| PATCH  | `/orders/:id` | Edit     | Authenticated | Update order status, date or total amount       |
+| DELETE | `/orders/:id` | Delete   | Authenticated | Delete an order only if it has no items         |
+
+## 5. Expenses Module
+
+| Method | Endpoint        | Action   | Role          | Description                                      |
+| ------ | --------------- | -------- | ------------- | ------------------------------------------------ |
+| POST   | `/expenses`     | Add      | Authenticated | Record an expense against a SKU                  |
+| GET    | `/expenses`     | View All | Authenticated | Get seller's expenses                            |
+| GET    | `/expenses/:id` | View One | Authenticated | Get expense details                              |
+| PATCH  | `/expenses/:id` | Edit     | Authenticated | Update expense type, amount, description or date |
+| DELETE | `/expenses/:id` | Delete   | Authenticated | Delete an expense record                         |
+
+## 6. Inventory Module
+
+| Method | Endpoint               | Action         | Role          | Description                                    |
+| ------ | ---------------------- | -------------- | ------------- | ---------------------------------------------- |
+| POST   | `/inventory`           | Add            | Authenticated | Create inventory for a SKU                     |
+| GET    | `/inventory`           | View All       | Authenticated | Get seller's inventory records                 |
+| GET    | `/inventory/low-stock` | View Low Stock | Authenticated | Find inventory at or below its stock threshold |
+| GET    | `/inventory/:id`       | View One       | Authenticated | Get inventory details                          |
+| PATCH  | `/inventory/:id`       | Edit           | Authenticated | Update stock quantity or low-stock threshold   |
+| DELETE | `/inventory/:id`       | Delete         | Authenticated | Delete an inventory record                     |
+
+---
+
+## Access Control
+
+| Role / Access          | Description                                                                    |
+| ---------------------- | ------------------------------------------------------------------------------ |
+| Public                 | No authentication required                                                     |
+| Authenticated          | Requires a valid JWT Bearer token                                              |
+| Seller Resource Access | Authenticated sellers can access only resources belonging to their own account |
+
+**Authorization header for protected endpoints:**
+
+`Authorization: Bearer <JWT_TOKEN>`
+
+## Implementation Notes
+
+- Authentication uses JWT.
+- Product, SKU, marketplace listing, order, expense and inventory operations are scoped to the authenticated seller.
+- No separate Admin, Manager or Staff role system has been implemented.
+- Only endpoints implemented in the backend are documented here.
+- Planned modules and endpoints are intentionally excluded.
