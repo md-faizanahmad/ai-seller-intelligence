@@ -11,6 +11,7 @@ import { MarketplacesModule } from './marketplaces/marketplaces.module.js';
 import { OrdersModule } from './orders/orders.module.js';
 import { ExpensesModule } from './expenses/expenses.module.js';
 import { InventoryModule } from './inventory/inventory.module.js';
+import { ReportImportsModule } from './report-imports/report-imports.module.js';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { InventoryModule } from './inventory/inventory.module.js';
     OrdersModule,
     ExpensesModule,
     InventoryModule,
+    ReportImportsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
