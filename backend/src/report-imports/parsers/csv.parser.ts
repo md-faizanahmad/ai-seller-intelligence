@@ -13,11 +13,29 @@ export class CsvParser {
 
       const records = parse(content, {
         bom: true,
-        columns: (headers: string[]) => headers.map((header) => header.trim()),
+        columns: (headers: string[]) => {
+          const trimmedHeaders = headers.map((header) => header.trim());
+          const normalizedHeaders = trimmedHeaders.map((header) =>
+            header.toLowerCase(),
+          );
+
+          if (trimmedHeaders.some((header) => !header)) {
+            throw new BadRequestException(
+              'The CSV file contains an empty column header.',
+            );
+          }
+
+          if (new Set(normalizedHeaders).size !== normalizedHeaders.length) {
+            throw new BadRequestException(
+              'The CSV file contains duplicate column headers.',
+            );
+          }
+
+          return trimmedHeaders;
+        },
         skip_empty_lines: true,
         trim: true,
         relax_column_count: false,
-        skip_records_with_empty_values: false,
       }) as Record<string, string>[];
 
       if (records.length === 0) {
