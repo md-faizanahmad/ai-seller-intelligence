@@ -88,6 +88,7 @@ model SKU {
   product             Product             @relation(fields: [productId], references: [id], onDelete: Cascade)
   marketplaceListings MarketplaceListing[]
   expenses            Expense[]
+  inventory           Inventory?
 
   @@unique([productId, skuCode])
   @@index([skuCode])
@@ -180,4 +181,19 @@ model ReportImport {
 
   @@index([userId, createdAt])
   @@index([marketplace, status])
+}
+
+
+
+model Inventory {
+  id        String   @id @default(uuid()) @db.Uuid
+  skuId     String   @unique @db.Uuid
+  quantity  Int      @default(0)
+  lowStockThreshold Int @default(5)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  sku       SKU      @relation(fields: [skuId], references: [id], onDelete: Cascade)
+
+  @@index([quantity])
 }
