@@ -13,6 +13,7 @@ import { CsvParser } from './parsers/csv.parser.js';
 import { ExcelParser } from './parsers/excel.parser.js';
 import { ReportValidator } from './validation/report.validator.js';
 import { AmazonOrdersValidator } from './validation/amazon-orders.validator.js';
+import { FlipkartOrdersValidator } from './validation/flipkart-orders.validator.js';
 
 @Injectable()
 export class ReportImportsService {
@@ -22,6 +23,7 @@ export class ReportImportsService {
     private readonly excelParser: ExcelParser,
     private readonly reportValidator: ReportValidator,
     private readonly amazonOrdersValidator: AmazonOrdersValidator,
+    private readonly flipkartOrdersValidator: FlipkartOrdersValidator,
   ) {}
 
   async create(
@@ -32,14 +34,11 @@ export class ReportImportsService {
     const extension = extname(file.originalname).toLowerCase();
 
     const storedFileName = `${randomUUID()}${extension}`;
-
     const uploadDirectory = join(process.cwd(), 'uploads', 'reports');
-
     const filePath = join(uploadDirectory, storedFileName);
     const storageKey = `reports/${storedFileName}`;
 
     await mkdir(uploadDirectory, { recursive: true });
-
     await writeFile(filePath, file.buffer, { flag: 'wx' });
 
     let reportImport;
@@ -52,7 +51,7 @@ export class ReportImportsService {
           reportType: dto.reportType?.trim(),
           fileName: file.originalname,
           storageKey,
-          status: 'PENDING',
+          status: 'PROCESSING',
           processedRows: 0,
         },
       });
@@ -71,16 +70,25 @@ export class ReportImportsService {
           : this.excelParser.parseFile(file.buffer);
 
       const headers = this.reportValidator.validateHeaders(rows);
-      if (
-        dto.marketplace === 'AMAZON' &&
-        dto.reportType?.trim().toUpperCase() === 'ORDERS'
-      ) {
+
+      const marketplace = dto.marketplace;
+      const reportType = dto.reportType?.trim().toUpperCase();
+
+      if (marketplace === 'AMAZON' && reportType === 'ORDERS') {
         this.amazonOrdersValidator.validate(headers);
       }
+
+      if (marketplace === 'FLIPKART' && reportType === 'ORDERS') {
+        this.flipkartOrdersValidator.validate(headers);
+      }
+
       const updatedImport = await this.prisma.reportImport.update({
         where: { id: reportImport.id },
         data: {
+          status: 'COMPLETED',
           totalRows: rows.length,
+          processedRows: 0,
+          errorMessage: null,
         },
         select: {
           id: true,
@@ -95,7 +103,7 @@ export class ReportImportsService {
       });
 
       return {
-        message: 'Report uploaded and parsed successfully.',
+        message: 'Report uploaded and validated successfully.',
         data: updatedImport,
         headers,
         preview: rows.slice(0, 10),
@@ -107,7 +115,9 @@ export class ReportImportsService {
           data: {
             status: 'FAILED',
             errorMessage:
-              error instanceof Error ? error.message : 'Report parsing failed.',
+              error instanceof Error
+                ? error.message
+                : 'Report processing failed.',
           },
         })
         .catch(() => undefined);
