@@ -1,11 +1,8 @@
-import {
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateExpenseDto } from './dto/create-expense.dto.js';
+import { UpdateExpenseDto } from './dto/update-expense.dto.js';
 
 @Injectable()
 export class ExpensesService {
@@ -95,37 +92,23 @@ export class ExpensesService {
     return expense;
   }
 
-  async update(userId: string, id: string, dto: Partial<CreateExpenseDto>) {
+  async update(userId: string, id: string, dto: UpdateExpenseDto) {
     await this.findOne(userId, id);
-
-    const { skuId, amount, expenseDate, ...rest } = dto;
-
-    if (skuId) {
-      const sku = await this.prisma.sKU.findFirst({
-        where: {
-          id: skuId,
-          product: { userId },
-        },
-        select: { id: true },
-      });
-
-      if (!sku) {
-        throw new NotFoundException(
-          'SKU not found or does not belong to this seller',
-        );
-      }
-    }
 
     return this.prisma.expense.update({
       where: { id },
       data: {
-        ...rest,
-        ...(skuId && { skuId }),
-        ...(amount !== undefined && {
-          amount: new Prisma.Decimal(amount.toFixed(2)),
+        ...(dto.type !== undefined && {
+          type: dto.type,
         }),
-        ...(expenseDate && {
-          expenseDate: new Date(expenseDate),
+        ...(dto.amount !== undefined && {
+          amount: new Prisma.Decimal(dto.amount.toFixed(2)),
+        }),
+        ...(dto.description !== undefined && {
+          description: dto.description.trim(),
+        }),
+        ...(dto.expenseDate !== undefined && {
+          expenseDate: new Date(dto.expenseDate),
         }),
       },
     });
