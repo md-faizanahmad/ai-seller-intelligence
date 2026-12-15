@@ -232,4 +232,25 @@ export class OrdersService {
       },
     });
   }
+
+  async remove(userId: string, id: string) {
+    const order = await this.findOne(userId, id);
+
+    if (order.items.length > 0) {
+      throw new ConflictException(
+        'This order cannot be deleted because it contains historical order items.',
+      );
+    }
+
+    await this.prisma.order.delete({
+      where: {
+        id: order.id,
+        userId,
+      },
+    });
+
+    return {
+      message: 'Order deleted successfully',
+    };
+  }
 }
