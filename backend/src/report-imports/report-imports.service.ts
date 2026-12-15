@@ -99,4 +99,25 @@ export class ReportImportsService {
       throw error;
     }
   }
+
+  async findAll(userId: string) {
+    return this.prisma.reportImport.findMany({
+      where: { userId },
+      select: {
+        id: true,
+        marketplace: true,
+        reportType: true,
+        fileName: true,
+        status: true,
+        totalRows: true,
+        processedRows: true,
+        errorMessage: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+      orderBy: {
+        createdAt: 'desc',
+      },
+    });
+  }
 }
