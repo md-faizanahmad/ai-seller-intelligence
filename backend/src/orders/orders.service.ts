@@ -148,4 +148,46 @@ export class OrdersService {
       },
     };
   }
+
+  async findOne(userId: string, id: string) {
+    const order = await this.prisma.order.findFirst({
+      where: {
+        id,
+        userId,
+      },
+      include: {
+        items: {
+          include: {
+            marketplaceListing: {
+              select: {
+                id: true,
+                sellerSku: true,
+                marketplace: true,
+                sellingPrice: true,
+                sku: {
+                  select: {
+                    id: true,
+                    skuCode: true,
+                    costPrice: true,
+                    product: {
+                      select: {
+                        id: true,
+                        name: true,
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!order) {
+      throw new NotFoundException('Order not found');
+    }
+
+    return order;
+  }
 }
