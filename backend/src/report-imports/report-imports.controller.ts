@@ -94,4 +94,12 @@ export class ReportImportsController {
   ) {
     return this.reportImportsService.remove(req.user.id, id);
   }
+
+  @Get(':id/preview')
+  findPreview(
+    @Request() req: ExpressRequest & { user: { id: string } },
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.reportImportsService.findPreview(req.user.id, id);
+  }
 }
