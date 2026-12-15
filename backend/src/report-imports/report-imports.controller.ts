@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Get,
   Post,
   Request,
   UploadedFile,
@@ -68,5 +69,10 @@ export class ReportImportsController {
     }
 
     return this.reportImportsService.create(req.user.id, dto, file);
+  }
+
+  @Get()
+  findAll(@Request() req: ExpressRequest & { user: { id: string } }) {
+    return this.reportImportsService.findAll(req.user.id);
   }
 }
