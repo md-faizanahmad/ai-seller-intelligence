@@ -6,6 +6,7 @@ import { CsvParser } from './parsers/csv.parser.js';
 import { ExcelParser } from './parsers/excel.parser.js';
 import { ReportValidator } from './validation/report.validator.js';
 import { AmazonOrdersValidator } from './validation/amazon-orders.validator.js';
+import { FlipkartOrdersValidator } from './validation/flipkart-orders.validator.js';
 
 @Module({
   controllers: [ReportImportsController],
@@ -15,6 +16,7 @@ import { AmazonOrdersValidator } from './validation/amazon-orders.validator.js';
     ExcelParser,
     ReportValidator,
     AmazonOrdersValidator,
+    FlipkartOrdersValidator,
   ],
   exports: [ReportImportsService],
 })
