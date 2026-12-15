@@ -11,6 +11,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateReportImportDto } from './dto/create-report-import.dto.js';
 import { CsvParser } from './parsers/csv.parser.js';
 import { ExcelParser } from './parsers/excel.parser.js';
+import { ReportValidator } from './validation/report.validator.js';
 
 @Injectable()
 export class ReportImportsService {
@@ -18,6 +19,7 @@ export class ReportImportsService {
     private readonly prisma: PrismaService,
     private readonly csvParser: CsvParser,
     private readonly excelParser: ExcelParser,
+    private readonly reportValidator: ReportValidator,
   ) {}
 
   async create(
@@ -66,6 +68,8 @@ export class ReportImportsService {
           ? this.csvParser.parseFile(file.buffer)
           : this.excelParser.parseFile(file.buffer);
 
+      const headers = this.reportValidator.validateHeaders(rows);
+
       const updatedImport = await this.prisma.reportImport.update({
         where: { id: reportImport.id },
         data: {
@@ -86,6 +90,7 @@ export class ReportImportsService {
       return {
         message: 'Report uploaded and parsed successfully.',
         data: updatedImport,
+        headers,
         preview: rows.slice(0, 10),
       };
     } catch (error) {
