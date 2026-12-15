@@ -6,6 +6,7 @@ import {
 import { Marketplace, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateOrderDto } from './dto/create-order.dto.js';
+import { ListOrdersQueryDto } from './dto/list-orders-query.dto.js';
 
 @Injectable()
 export class OrdersService {
@@ -80,5 +81,71 @@ export class OrdersService {
 
       throw error;
     }
+  }
+
+  async findAll(userId: string, query: ListOrdersQueryDto) {
+    const {
+      marketplace,
+      orderStatus,
+      startDate,
+      endDate,
+      page = 1,
+      limit = 20,
+    } = query;
+
+    const skip = (page - 1) * limit;
+
+    const where: Prisma.OrderWhereInput = {
+      userId,
+      ...(marketplace && { marketplace }),
+      ...(orderStatus && { orderStatus }),
+      ...(startDate || endDate
+        ? {
+            orderDate: {
+              ...(startDate && {
+                gte: new Date(startDate),
+              }),
+              ...(endDate && {
+                lte: new Date(endDate),
+              }),
+            },
+          }
+        : {}),
+    };
+
+    const [orders, total] = await this.prisma.$transaction([
+      this.prisma.order.findMany({
+        where,
+        skip,
+        take: limit,
+        include: {
+          items: {
+            include: {
+              marketplaceListing: {
+                select: {
+                  id: true,
+                  sellerSku: true,
+                  marketplace: true,
+                },
+              },
+            },
+          },
+        },
+        orderBy: {
+          orderDate: 'desc',
+        },
+      }),
+      this.prisma.order.count({ where }),
+    ]);
+
+    return {
+      data: orders,
+      pagination: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
   }
 }
