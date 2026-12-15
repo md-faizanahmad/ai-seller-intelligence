@@ -3,6 +3,8 @@ import {
   Body,
   Controller,
   Get,
+  Param,
+  ParseUUIDPipe,
   Post,
   Request,
   UploadedFile,
@@ -74,5 +76,13 @@ export class ReportImportsController {
   @Get()
   findAll(@Request() req: ExpressRequest & { user: { id: string } }) {
     return this.reportImportsService.findAll(req.user.id);
+  }
+
+  @Get(':id')
+  findOne(
+    @Request() req: ExpressRequest & { user: { id: string } },
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.reportImportsService.findOne(req.user.id, id);
   }
 }
