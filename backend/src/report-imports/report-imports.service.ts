@@ -1,4 +1,8 @@
-import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import {
+  Injectable,
+  InternalServerErrorException,
+  NotFoundException,
+} from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
@@ -119,5 +123,32 @@ export class ReportImportsService {
         createdAt: 'desc',
       },
     });
+  }
+
+  async findOne(userId: string, id: string) {
+    const reportImport = await this.prisma.reportImport.findFirst({
+      where: {
+        id,
+        userId,
+      },
+      select: {
+        id: true,
+        marketplace: true,
+        reportType: true,
+        fileName: true,
+        status: true,
+        totalRows: true,
+        processedRows: true,
+        errorMessage: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+
+    if (!reportImport) {
+      throw new NotFoundException('Report import not found.');
+    }
+
+    return reportImport;
   }
 }
