@@ -8,6 +8,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { ProductsModule } from './products/products.module.js';
 import { MarketplacesModule } from './marketplaces/marketplaces.module.js';
+import { OrdersModule } from './orders/orders.module.js';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { MarketplacesModule } from './marketplaces/marketplaces.module.js';
     AuthModule,
     ProductsModule,
     MarketplacesModule,
+    OrdersModule,
   ],
   controllers: [AppController],
   providers: [AppService],
