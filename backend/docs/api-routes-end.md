@@ -22,6 +22,12 @@
 | Orders       | PATCH  | `/orders/:id`                | Authenticated — own resources |
 | Orders       | DELETE | `/orders/:id`                | Authenticated — own resources |
 
+| Expenses | POST | `/expenses` | Authenticated — own resources |
+| Expenses | GET | `/expenses` | Authenticated — own resources |
+| Expenses | GET | `/expenses/:id` | Authenticated — own resources |
+| Expenses | PATCH | `/expenses/:id` | Authenticated — own resources |
+| Expenses | DELETE | `/expenses/:id` | Authenticated — own resources |
+
 ## Access Notes
 
 - **Public:** No JWT required.
