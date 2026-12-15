@@ -151,4 +151,35 @@ export class ReportImportsService {
 
     return reportImport;
   }
+
+  async remove(userId: string, id: string) {
+    const reportImport = await this.prisma.reportImport.findFirst({
+      where: {
+        id,
+        userId,
+      },
+    });
+
+    if (!reportImport) {
+      throw new NotFoundException('Report import not found.');
+    }
+
+    if (reportImport.storageKey) {
+      const filePath = join(process.cwd(), 'uploads', reportImport.storageKey);
+
+      await unlink(filePath).catch((error: NodeJS.ErrnoException) => {
+        if (error.code !== 'ENOENT') {
+          throw error;
+        }
+      });
+    }
+
+    await this.prisma.reportImport.delete({
+      where: { id },
+    });
+
+    return {
+      message: 'Report import deleted successfully.',
+    };
+  }
 }
