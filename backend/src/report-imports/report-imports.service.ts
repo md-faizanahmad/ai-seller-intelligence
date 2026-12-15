@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { mkdir, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -180,6 +180,58 @@ export class ReportImportsService {
 
     return {
       message: 'Report import deleted successfully.',
+    };
+  }
+
+  async findPreview(userId: string, id: string) {
+    const reportImport = await this.prisma.reportImport.findFirst({
+      where: { id, userId },
+      select: {
+        id: true,
+        storageKey: true,
+        status: true,
+        totalRows: true,
+      },
+    });
+
+    if (!reportImport) {
+      throw new NotFoundException('Report import not found.');
+    }
+
+    if (!reportImport.storageKey) {
+      throw new NotFoundException('Uploaded report file not found.');
+    }
+
+    const filePath = join(process.cwd(), 'uploads', reportImport.storageKey);
+
+    let buffer: Buffer;
+
+    try {
+      buffer = await readFile(filePath);
+    } catch {
+      throw new NotFoundException('Uploaded report file is unavailable.');
+    }
+
+    const extension = extname(reportImport.storageKey).toLowerCase();
+
+    const rows =
+      extension === '.csv'
+        ? this.csvParser.parseFile(buffer)
+        : ['.xls', '.xlsx'].includes(extension)
+          ? this.excelParser.parseFile(buffer)
+          : null;
+
+    if (!rows) {
+      throw new InternalServerErrorException(
+        'Unsupported stored report format.',
+      );
+    }
+
+    return {
+      reportImportId: reportImport.id,
+      status: reportImport.status,
+      totalRows: reportImport.totalRows,
+      previewRows: rows.slice(0, 10),
     };
   }
 }
