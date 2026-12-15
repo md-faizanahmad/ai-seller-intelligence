@@ -5,10 +5,16 @@ import { extname, join } from 'node:path';
 
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateReportImportDto } from './dto/create-report-import.dto.js';
+import { CsvParser } from './parsers/csv.parser.js';
+import { ExcelParser } from './parsers/excel.parser.js';
 
 @Injectable()
 export class ReportImportsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly csvParser: CsvParser,
+    private readonly excelParser: ExcelParser,
+  ) {}
 
   async create(
     userId: string,
@@ -16,6 +22,7 @@ export class ReportImportsService {
     file: Express.Multer.File,
   ) {
     const extension = extname(file.originalname).toLowerCase();
+
     const storedFileName = `${randomUUID()}${extension}`;
 
     const uploadDirectory = join(process.cwd(), 'uploads', 'reports');
@@ -25,10 +32,12 @@ export class ReportImportsService {
 
     await mkdir(uploadDirectory, { recursive: true });
 
-    try {
-      await writeFile(filePath, file.buffer, { flag: 'wx' });
+    await writeFile(filePath, file.buffer, { flag: 'wx' });
 
-      const reportImport = await this.prisma.reportImport.create({
+    let reportImport;
+
+    try {
+      reportImport = await this.prisma.reportImport.create({
         data: {
           userId,
           marketplace: dto.marketplace,
@@ -36,32 +45,58 @@ export class ReportImportsService {
           fileName: file.originalname,
           storageKey,
           status: 'PENDING',
+          processedRows: 0,
+        },
+      });
+    } catch {
+      await unlink(filePath).catch(() => undefined);
+
+      throw new InternalServerErrorException(
+        'Unable to create report import record.',
+      );
+    }
+
+    try {
+      const rows =
+        extension === '.csv'
+          ? this.csvParser.parseFile(file.buffer)
+          : this.excelParser.parseFile(file.buffer);
+
+      const updatedImport = await this.prisma.reportImport.update({
+        where: { id: reportImport.id },
+        data: {
+          totalRows: rows.length,
         },
         select: {
           id: true,
           marketplace: true,
           reportType: true,
           fileName: true,
-          storageKey: true,
           status: true,
+          totalRows: true,
+          processedRows: true,
           createdAt: true,
         },
       });
 
       return {
-        message: 'Report uploaded successfully.',
-        data: reportImport,
+        message: 'Report uploaded and parsed successfully.',
+        data: updatedImport,
+        preview: rows.slice(0, 10),
       };
-    } catch {
-      try {
-        await unlink(filePath);
-      } catch {
-        // File may not have been created.
-      }
+    } catch (error) {
+      await this.prisma.reportImport
+        .update({
+          where: { id: reportImport.id },
+          data: {
+            status: 'FAILED',
+            errorMessage:
+              error instanceof Error ? error.message : 'Report parsing failed.',
+          },
+        })
+        .catch(() => undefined);
 
-      throw new InternalServerErrorException(
-        'Unable to save the uploaded report.',
-      );
+      throw error;
     }
   }
 }
