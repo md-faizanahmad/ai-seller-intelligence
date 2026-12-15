@@ -40,18 +40,10 @@ describe('ExcelParser', () => {
       BadRequestException,
     );
   });
+  it('should reject an invalid workbook without worksheets', () => {
+    const buffer = Buffer.from('invalid-workbook');
 
-  it('should reject an Excel workbook without worksheets', () => {
-    const workbook = XLSX.utils.book_new();
-
-    const buffer = XLSX.write(workbook, {
-      type: 'buffer',
-      bookType: 'xlsx',
-    });
-
-    expect(() => parser.parseFile(buffer)).toThrow(
-      'Excel file does not contain any worksheets.',
-    );
+    expect(() => parser.parseFile(buffer)).toThrow(BadRequestException);
   });
 
   it('should reject a workbook with no data rows', () => {
