@@ -12,6 +12,7 @@ import { CreateReportImportDto } from './dto/create-report-import.dto.js';
 import { CsvParser } from './parsers/csv.parser.js';
 import { ExcelParser } from './parsers/excel.parser.js';
 import { ReportValidator } from './validation/report.validator.js';
+import { AmazonOrdersValidator } from './validation/amazon-orders.validator.js';
 
 @Injectable()
 export class ReportImportsService {
@@ -20,6 +21,7 @@ export class ReportImportsService {
     private readonly csvParser: CsvParser,
     private readonly excelParser: ExcelParser,
     private readonly reportValidator: ReportValidator,
+    private readonly amazonOrdersValidator: AmazonOrdersValidator,
   ) {}
 
   async create(
@@ -69,7 +71,12 @@ export class ReportImportsService {
           : this.excelParser.parseFile(file.buffer);
 
       const headers = this.reportValidator.validateHeaders(rows);
-
+      if (
+        dto.marketplace === 'AMAZON' &&
+        dto.reportType?.trim().toUpperCase() === 'ORDERS'
+      ) {
+        this.amazonOrdersValidator.validate(headers);
+      }
       const updatedImport = await this.prisma.reportImport.update({
         where: { id: reportImport.id },
         data: {
