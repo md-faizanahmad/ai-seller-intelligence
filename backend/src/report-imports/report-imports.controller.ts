@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseUUIDPipe,
@@ -84,5 +85,13 @@ export class ReportImportsController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.reportImportsService.findOne(req.user.id, id);
+  }
+
+  @Delete(':id')
+  remove(
+    @Request() req: ExpressRequest & { user: { id: string } },
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.reportImportsService.remove(req.user.id, id);
   }
 }
