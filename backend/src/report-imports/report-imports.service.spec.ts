@@ -16,6 +16,11 @@ import { FlipkartMapper } from './mappers/flipkart.mapper.js';
 import { OrderGroupMapper } from './mappers/order-group.mapper.js';
 import { OrderImportService } from './services/order-import.service.js';
 
+import { AmazonExpensesValidator } from './validators/amazon-expenses.validator.js';
+import { AmazonExpenseMapper } from './mappers/amazon-expense.mapper.js';
+import { ExpenseGroupMapper } from './mappers/expense-group.mapper.js';
+import { ExpenseImportService } from './services/expense-import.service.js';
+
 describe('ReportImportsService', () => {
   let service: ReportImportsService;
 
@@ -140,6 +145,35 @@ describe('ReportImportsService', () => {
               skippedOrders: 0,
               unmatchedSkus: [],
               duplicateOrders: [],
+            }),
+          },
+        },
+
+        {
+          provide: AmazonExpensesValidator,
+          useValue: {
+            validate: vi.fn(),
+          },
+        },
+        {
+          provide: AmazonExpenseMapper,
+          useValue: {
+            mapRows: vi.fn().mockReturnValue([]),
+          },
+        },
+        {
+          provide: ExpenseGroupMapper,
+          useValue: {
+            groupRows: vi.fn().mockReturnValue([]),
+          },
+        },
+        {
+          provide: ExpenseImportService,
+          useValue: {
+            importExpenses: vi.fn().mockResolvedValue({
+              importedExpenses: 0,
+              skippedExpenses: 0,
+              unmatchedSkus: [],
             }),
           },
         },
