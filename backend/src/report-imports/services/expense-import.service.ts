@@ -3,6 +3,7 @@ import { Marketplace, Prisma } from '@prisma/client';
 
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { GroupedExpense } from '../mappers/expense-group.mapper.js';
+import { NormalizedExpenseRow } from '../mappers/normalized-expense.mapper.js';
 
 export interface ExpenseImportInput {
   userId: string;

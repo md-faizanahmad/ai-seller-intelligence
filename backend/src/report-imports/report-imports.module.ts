@@ -30,6 +30,8 @@ import { FlipkartExpenseMapper } from './mappers/flipkart-expense.mapper.js';
 import { FlipkartExpensesValidator } from './validators/flipkart-expenses.validator.js';
 import { MeeshoOrdersValidator } from './validators/meesho-orders.validator.js';
 import { MeeshoMapper } from './mappers/meesho.mapper.js';
+import { MeeshoExpensesValidator } from './validators/meesho-expenses.validator.js';
+import { MeeshoExpenseMapper } from './mappers/meesho-expense.mapper.js';
 
 @Module({
   imports: [PrismaModule],
@@ -60,6 +62,9 @@ import { MeeshoMapper } from './mappers/meesho.mapper.js';
     FlipkartExpenseMapper,
     MeeshoOrdersValidator,
     MeeshoMapper,
+
+    MeeshoExpensesValidator,
+    MeeshoExpenseMapper,
   ],
   exports: [ReportImportsService],
 })
