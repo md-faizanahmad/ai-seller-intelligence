@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { extname } from 'node:path';
+import { Marketplace } from '@prisma/client';
 
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateReportImportDto } from './dto/create-report-import.dto.js';
@@ -13,6 +14,11 @@ import { ReportValidator } from './validators/report.validator.js';
 import { AmazonOrdersValidator } from './validators/amazon-orders.validator.js';
 import { FlipkartOrdersValidator } from './validators/flipkart-orders.validator.js';
 import { FileStorageService } from './storage/file-storage.service.js';
+
+import { AmazonMapper } from './mappers/amazon.mapper.js';
+import { FlipkartMapper } from './mappers/flipkart.mapper.js';
+import { OrderGroupMapper } from './mappers/order-group.mapper.js';
+import { OrderImportService } from './services/order-import.service.js';
 
 @Injectable()
 export class ReportImportsService {
@@ -24,6 +30,10 @@ export class ReportImportsService {
     private readonly amazonOrdersValidator: AmazonOrdersValidator,
     private readonly flipkartOrdersValidator: FlipkartOrdersValidator,
     private readonly fileStorage: FileStorageService,
+    private readonly amazonMapper: AmazonMapper,
+    private readonly flipkartMapper: FlipkartMapper,
+    private readonly orderGroupMapper: OrderGroupMapper,
+    private readonly orderImportService: OrderImportService,
   ) {}
 
   async create(
@@ -71,12 +81,33 @@ export class ReportImportsService {
       const marketplace = dto.marketplace;
       const reportType = dto.reportType?.trim().toUpperCase();
 
-      if (marketplace === 'AMAZON' && reportType === 'ORDERS') {
-        this.amazonOrdersValidator.validate(headers);
-      }
+      let importResult: { importedItems: number } | null = null;
 
-      if (marketplace === 'FLIPKART' && reportType === 'ORDERS') {
+      if (marketplace === Marketplace.AMAZON && reportType === 'ORDERS') {
+        this.amazonOrdersValidator.validate(headers);
+
+        const normalizedRows = this.amazonMapper.mapRows(rows);
+        const groupedOrders = this.orderGroupMapper.groupRows(normalizedRows);
+
+        importResult = await this.orderImportService.importOrders({
+          userId,
+          marketplace,
+          orders: groupedOrders,
+        });
+      } else if (
+        marketplace === Marketplace.FLIPKART &&
+        reportType === 'ORDERS'
+      ) {
         this.flipkartOrdersValidator.validate(headers);
+
+        const normalizedRows = this.flipkartMapper.mapRows(rows);
+        const groupedOrders = this.orderGroupMapper.groupRows(normalizedRows);
+
+        importResult = await this.orderImportService.importOrders({
+          userId,
+          marketplace,
+          orders: groupedOrders,
+        });
       }
 
       const updatedImport = await this.prisma.reportImport.update({
@@ -84,7 +115,7 @@ export class ReportImportsService {
         data: {
           status: 'COMPLETED',
           totalRows: rows.length,
-          processedRows: 0,
+          processedRows: importResult?.importedItems ?? 0,
           errorMessage: null,
         },
         select: {
@@ -100,10 +131,13 @@ export class ReportImportsService {
       });
 
       return {
-        message: 'Report uploaded and validated successfully.',
+        message: importResult
+          ? 'Report uploaded and orders processed successfully.'
+          : 'Report uploaded and validated successfully.',
         data: updatedImport,
         headers,
         preview: rows.slice(0, 10),
+        importResult,
       };
     } catch (error) {
       await this.prisma.reportImport

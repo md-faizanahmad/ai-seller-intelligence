@@ -13,35 +13,40 @@ export interface GroupedExpense {
 @Injectable()
 export class ExpenseGroupMapper {
   groupRows(rows: NormalizedExpenseRow[]): GroupedExpense[] {
-    const groups = new Map<string, GroupedExpense>();
+    const groups = new Map<
+      string,
+      { expense: GroupedExpense; totalAmount: number }
+    >();
 
     for (const row of rows) {
-      const dateKey = row.expenseDate.toISOString();
-
-      const key = [
+      const key = JSON.stringify([
         row.sellerSku,
         row.type,
-        dateKey,
-        row.description ?? '',
-      ].join('|');
+        row.expenseDate.toISOString(),
+        row.description,
+      ]);
 
       const existing = groups.get(key);
 
       if (existing) {
-        existing.amount = this.round(existing.amount + row.amount);
+        existing.totalAmount += row.amount;
+        existing.expense.amount = this.round(existing.totalAmount);
         continue;
       }
 
       groups.set(key, {
-        sellerSku: row.sellerSku,
-        type: row.type,
-        amount: this.round(row.amount),
-        expenseDate: row.expenseDate,
-        description: row.description,
+        totalAmount: row.amount,
+        expense: {
+          sellerSku: row.sellerSku,
+          type: row.type,
+          amount: this.round(row.amount),
+          expenseDate: row.expenseDate,
+          description: row.description,
+        },
       });
     }
 
-    return Array.from(groups.values());
+    return Array.from(groups.values(), (group) => group.expense);
   }
 
   private round(value: number): number {

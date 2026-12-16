@@ -11,6 +11,7 @@ import { FileStorageService } from './storage/file-storage.service.js';
 import { NormalizedOrderMapper } from './mappers/normalized-order.mapper.js';
 import { AmazonMapper } from './mappers/amazon.mapper.js';
 import { FlipkartMapper } from './mappers/flipkart.mapper.js';
+import { OrderImportService } from './services/order-import.service.js';
 
 @Module({
   controllers: [ReportImportsController],
@@ -25,6 +26,7 @@ import { FlipkartMapper } from './mappers/flipkart.mapper.js';
     NormalizedOrderMapper,
     AmazonMapper,
     FlipkartMapper,
+    OrderImportService,
   ],
   exports: [ReportImportsService],
 })
