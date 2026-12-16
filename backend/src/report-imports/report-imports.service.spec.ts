@@ -1,6 +1,7 @@
 import { InternalServerErrorException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
 import { ReportImportsService } from './report-imports.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CsvParser } from './parsers/csv.parser.js';
@@ -8,9 +9,12 @@ import { ExcelParser } from './parsers/excel.parser.js';
 import { ReportValidator } from './validators/report.validator.js';
 import { AmazonOrdersValidator } from './validators/amazon-orders.validator.js';
 import { FlipkartOrdersValidator } from './validators/flipkart-orders.validator.js';
+import { FileStorageService } from './storage/file-storage.service.js';
 
 describe('ReportImportsService', () => {
   let service: ReportImportsService;
+
+  const storageKey = 'reports/test-report.csv';
 
   const mockPrismaService = {
     reportImport: {
@@ -42,6 +46,12 @@ describe('ReportImportsService', () => {
     validate: vi.fn(),
   };
 
+  const mockFileStorage = {
+    save: vi.fn(),
+    read: vi.fn(),
+    delete: vi.fn(),
+  };
+
   const mockFile = {
     originalname: 'orders.csv',
     buffer: Buffer.from('order-id,sku,quantity\nORD-001,SKU-001,2'),
@@ -61,7 +71,11 @@ describe('ReportImportsService', () => {
   };
 
   beforeEach(async () => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
+
+    mockFileStorage.save.mockResolvedValue({ storageKey });
+    mockFileStorage.read.mockResolvedValue(mockFile.buffer);
+    mockFileStorage.delete.mockResolvedValue(undefined);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -89,6 +103,10 @@ describe('ReportImportsService', () => {
         {
           provide: FlipkartOrdersValidator,
           useValue: mockFlipkartOrdersValidator,
+        },
+        {
+          provide: FileStorageService,
+          useValue: mockFileStorage,
         },
       ],
     }).compile();
@@ -131,7 +149,21 @@ describe('ReportImportsService', () => {
       mockFile,
     );
 
-    expect(mockCsvParser.parseFile).toHaveBeenCalled();
+    expect(mockFileStorage.save).toHaveBeenCalledWith(
+      mockFile.buffer,
+      mockFile.originalname,
+    );
+
+    expect(mockPrismaService.reportImport.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          storageKey,
+          status: 'PROCESSING',
+        }),
+      }),
+    );
+
+    expect(mockCsvParser.parseFile).toHaveBeenCalledWith(mockFile.buffer);
     expect(mockReportValidator.validateHeaders).toHaveBeenCalledWith(rows);
     expect(mockAmazonOrdersValidator.validate).toHaveBeenCalled();
 
@@ -212,7 +244,12 @@ describe('ReportImportsService', () => {
       excelFile,
     );
 
-    expect(mockExcelParser.parseFile).toHaveBeenCalled();
+    expect(mockFileStorage.save).toHaveBeenCalledWith(
+      excelFile.buffer,
+      excelFile.originalname,
+    );
+
+    expect(mockExcelParser.parseFile).toHaveBeenCalledWith(excelFile.buffer);
     expect(mockCsvParser.parseFile).not.toHaveBeenCalled();
   });
 
@@ -247,6 +284,9 @@ describe('ReportImportsService', () => {
         }),
       }),
     );
+
+    // Failed uploads are retained for now.
+    expect(mockFileStorage.delete).not.toHaveBeenCalled();
   });
 
   it('should mark the report as FAILED when validation fails', async () => {
@@ -284,7 +324,7 @@ describe('ReportImportsService', () => {
     );
   });
 
-  it('should throw an internal server error when database creation fails', async () => {
+  it('should delete the stored file when database creation fails', async () => {
     mockPrismaService.reportImport.create.mockRejectedValue(
       new Error('Database unavailable'),
     );
@@ -299,5 +339,61 @@ describe('ReportImportsService', () => {
         mockFile,
       ),
     ).rejects.toThrow(InternalServerErrorException);
+
+    expect(mockFileStorage.save).toHaveBeenCalled();
+    expect(mockFileStorage.delete).toHaveBeenCalledWith(storageKey);
+  });
+
+  it('should read the stored file when generating a preview', async () => {
+    const rows = [
+      {
+        'order-id': 'ORD-001',
+        sku: 'SKU-001',
+      },
+    ];
+
+    mockPrismaService.reportImport.findFirst.mockResolvedValue({
+      id: 'import-123',
+      storageKey,
+      status: 'COMPLETED',
+      totalRows: 1,
+    });
+
+    mockCsvParser.parseFile.mockReturnValue(rows);
+
+    const result = await service.findPreview('user-123', 'import-123');
+
+    expect(mockFileStorage.read).toHaveBeenCalledWith(storageKey);
+    expect(mockCsvParser.parseFile).toHaveBeenCalledWith(mockFile.buffer);
+
+    expect(result).toEqual({
+      reportImportId: 'import-123',
+      status: 'COMPLETED',
+      totalRows: 1,
+      previewRows: rows,
+    });
+  });
+
+  it('should delete the database record and stored file', async () => {
+    mockPrismaService.reportImport.findFirst.mockResolvedValue({
+      id: 'import-123',
+      storageKey,
+    });
+
+    mockPrismaService.reportImport.delete.mockResolvedValue({
+      id: 'import-123',
+    });
+
+    const result = await service.remove('user-123', 'import-123');
+
+    expect(mockPrismaService.reportImport.delete).toHaveBeenCalledWith({
+      where: { id: 'import-123' },
+    });
+
+    expect(mockFileStorage.delete).toHaveBeenCalledWith(storageKey);
+
+    expect(result).toEqual({
+      message: 'Report import deleted successfully.',
+    });
   });
 });
