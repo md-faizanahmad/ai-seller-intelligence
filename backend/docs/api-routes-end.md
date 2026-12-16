@@ -64,13 +64,13 @@
 
 ### Report Imports
 
-| Module         | Method | Endpoint                      | Action         | Role                 | Description                             |
-| -------------- | ------ | ----------------------------- | -------------- | -------------------- | --------------------------------------- |
-| Report Imports | POST   | `/report-imports/upload`      | Upload Report  | Authenticated Seller | Upload and parse a CSV or Excel report. |
-| Report Imports | GET    | `/report-imports`             | List Reports   | Authenticated Seller | Get the seller's uploaded reports.      |
-| Report Imports | GET    | `/report-imports/:id`         | Get Report     | Authenticated Seller | Get report import details.              |
-| Report Imports | GET    | `/report-imports/:id/preview` | Preview Report | Authenticated Seller | Preview parsed report data.             |
-| Report Imports | DELETE | `/report-imports/:id`         | Delete Report  | Authenticated Seller | Delete the report and its stored file.  |
+| Module         | Method | Endpoint                      | Action         | Role                 | Description                                      |
+| -------------- | ------ | ----------------------------- | -------------- | -------------------- | ------------------------------------------------ |
+| Report Imports | POST   | `/report-imports/upload`      | Upload Report  | Authenticated Seller | Upload and process a CSV or Excel report.        |
+| Report Imports | GET    | `/report-imports`             | List Reports   | Authenticated Seller | Get the seller's uploaded reports.               |
+| Report Imports | GET    | `/report-imports/:id`         | Get Report     | Authenticated Seller | Get report import details and processing status. |
+| Report Imports | GET    | `/report-imports/:id/preview` | Preview Report | Authenticated Seller | Preview parsed report data.                      |
+| Report Imports | DELETE | `/report-imports/:id`         | Delete Report  | Authenticated Seller | Delete the report and its stored file.           |
 
 **Upload Details**
 
@@ -87,10 +87,35 @@
 
 - `PENDING` — Waiting for processing.
 - `PROCESSING` — File is being processed.
-- `COMPLETED` — File stored, parsed, and validated.
-- `FAILED` — File processing failed.
+- `COMPLETED` — File was successfully processed and imported.
+- `FAILED` — File processing or importing failed.
 
-**Note:** Report upload currently handles file storage, parsing, validation, and preview. Importing parsed rows into Products, Orders, Expenses, and Inventory is not yet implemented.
+**Supported Import Operations**
+
+| Report Category | Amazon    | Flipkart  | Meesho    |
+| --------------- | --------- | --------- | --------- |
+| Order Reports   | Supported | Supported | Supported |
+| Expense Reports | Supported | Supported | Supported |
+
+**Import Workflow**
+
+1. Seller uploads a CSV or Excel report.
+2. The system validates the file and required columns.
+3. Marketplace-specific mappers normalize the report data.
+4. Order reports are grouped and imported into Orders.
+5. Expense reports are normalized and imported into Expenses.
+6. The system records the import result and processing status.
+
+**Current Scope**
+
+- Order importing is implemented.
+- Expense importing is implemented.
+- Marketplace-specific parsers, validators, and mappers are implemented.
+- Product and SKU creation from uploaded reports is not yet implemented.
+- Inventory importing and automatic stock synchronization are not yet implemented.
+- Profitability and dashboard analytics will be calculated separately using imported business data.
+
+**Important:** Importing orders and expenses does not automatically mean that every report format or every possible marketplace export is supported. Supported column formats depend on the marketplace-specific validators and mappers.
 
 ## Access Control
 
