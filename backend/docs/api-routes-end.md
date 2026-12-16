@@ -62,6 +62,36 @@
 
 ---
 
+### Report Imports
+
+| Module         | Method | Endpoint                      | Action         | Role                 | Description                             |
+| -------------- | ------ | ----------------------------- | -------------- | -------------------- | --------------------------------------- |
+| Report Imports | POST   | `/report-imports/upload`      | Upload Report  | Authenticated Seller | Upload and parse a CSV or Excel report. |
+| Report Imports | GET    | `/report-imports`             | List Reports   | Authenticated Seller | Get the seller's uploaded reports.      |
+| Report Imports | GET    | `/report-imports/:id`         | Get Report     | Authenticated Seller | Get report import details.              |
+| Report Imports | GET    | `/report-imports/:id/preview` | Preview Report | Authenticated Seller | Preview parsed report data.             |
+| Report Imports | DELETE | `/report-imports/:id`         | Delete Report  | Authenticated Seller | Delete the report and its stored file.  |
+
+**Upload Details**
+
+- Content-Type: `multipart/form-data`
+- Authentication: JWT Bearer Token
+- File field: `file` (required)
+- Marketplace field: `marketplace` (required: `AMAZON`, `FLIPKART`, `MEESHO`)
+- Report type field: `reportType` (optional)
+- Supported formats: `.csv`, `.xls`, `.xlsx`
+- Maximum file size: 10 MB
+- Storage: Local filesystem (`uploads/reports/`)
+
+**Import Status**
+
+- `PENDING` — Waiting for processing.
+- `PROCESSING` — File is being processed.
+- `COMPLETED` — File stored, parsed, and validated.
+- `FAILED` — File processing failed.
+
+**Note:** Report upload currently handles file storage, parsing, validation, and preview. Importing parsed rows into Products, Orders, Expenses, and Inventory is not yet implemented.
+
 ## Access Control
 
 | Role / Access          | Description                                                                    |
