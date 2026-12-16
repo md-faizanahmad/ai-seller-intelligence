@@ -2,23 +2,37 @@ import {
   Injectable,
   InternalServerErrorException,
   NotFoundException,
+  BadRequestException,
 } from '@nestjs/common';
 import { extname } from 'node:path';
 import { Marketplace } from '@prisma/client';
 
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateReportImportDto } from './dto/create-report-import.dto.js';
+
 import { CsvParser } from './parsers/csv.parser.js';
 import { ExcelParser } from './parsers/excel.parser.js';
+
 import { ReportValidator } from './validators/report.validator.js';
 import { AmazonOrdersValidator } from './validators/amazon-orders.validator.js';
 import { FlipkartOrdersValidator } from './validators/flipkart-orders.validator.js';
+import { MeeshoOrdersValidator } from './validators/meesho-orders.validator.js';
+import { AmazonExpensesValidator } from './validators/amazon-expenses.validator.js';
+import { FlipkartExpensesValidator } from './validators/flipkart-expenses.validator.js';
+
 import { FileStorageService } from './storage/file-storage.service.js';
 
 import { AmazonMapper } from './mappers/amazon.mapper.js';
 import { FlipkartMapper } from './mappers/flipkart.mapper.js';
+import { MeeshoMapper } from './mappers/meesho.mapper.js';
 import { OrderGroupMapper } from './mappers/order-group.mapper.js';
+
+import { AmazonExpenseMapper } from './mappers/amazon-expense.mapper.js';
+import { FlipkartExpenseMapper } from './mappers/flipkart-expense.mapper.js';
+import { ExpenseGroupMapper } from './mappers/expense-group.mapper.js';
+
 import { OrderImportService } from './services/order-import.service.js';
+import { ExpenseImportService } from './services/expense-import.service.js';
 
 @Injectable()
 export class ReportImportsService {
@@ -27,13 +41,32 @@ export class ReportImportsService {
     private readonly csvParser: CsvParser,
     private readonly excelParser: ExcelParser,
     private readonly reportValidator: ReportValidator,
+
+    // Order report validators
     private readonly amazonOrdersValidator: AmazonOrdersValidator,
     private readonly flipkartOrdersValidator: FlipkartOrdersValidator,
+    private readonly meeshoOrdersValidator: MeeshoOrdersValidator,
+
+    // Expense report validators
+    private readonly amazonExpensesValidator: AmazonExpensesValidator,
+    private readonly flipkartExpensesValidator: FlipkartExpensesValidator,
+
     private readonly fileStorage: FileStorageService,
+
+    // Order report mappers
     private readonly amazonMapper: AmazonMapper,
     private readonly flipkartMapper: FlipkartMapper,
+    private readonly meeshoMapper: MeeshoMapper,
     private readonly orderGroupMapper: OrderGroupMapper,
+
+    // Expense report mappers
+    private readonly amazonExpenseMapper: AmazonExpenseMapper,
+    private readonly flipkartExpenseMapper: FlipkartExpenseMapper,
+    private readonly expenseGroupMapper: ExpenseGroupMapper,
+
+    // Database import services
     private readonly orderImportService: OrderImportService,
+    private readonly expenseImportService: ExpenseImportService,
   ) {}
 
   async create(
@@ -55,7 +88,7 @@ export class ReportImportsService {
         data: {
           userId,
           marketplace: dto.marketplace,
-          reportType: dto.reportType?.trim(),
+          reportType: dto.reportType?.trim().toUpperCase(),
           fileName: file.originalname,
           storageKey,
           status: 'PROCESSING',
@@ -71,18 +104,38 @@ export class ReportImportsService {
     }
 
     try {
+      // Parse uploaded CSV or Excel file
       const rows =
         extension === '.csv'
           ? this.csvParser.parseFile(file.buffer)
-          : this.excelParser.parseFile(file.buffer);
+          : ['.xls', '.xlsx'].includes(extension)
+            ? this.excelParser.parseFile(file.buffer)
+            : null;
+
+      if (!rows) {
+        throw new BadRequestException('Unsupported report file format.');
+      }
 
       const headers = this.reportValidator.validateHeaders(rows);
 
       const marketplace = dto.marketplace;
       const reportType = dto.reportType?.trim().toUpperCase();
 
-      let importResult: { importedItems: number } | null = null;
+      let importResult: {
+        importedItems?: number;
+        importedExpenses?: number;
+        skippedExpenses?: number;
+        unmatchedSkus?: string[];
+        importedOrders?: number;
+        skippedOrders?: number;
+        duplicateOrders?: string[];
+      } | null = null;
 
+      let successMessage = 'Report uploaded and validated successfully.';
+
+      // ==========================================
+      // AMAZON - ORDER REPORT
+      // ==========================================
       if (marketplace === Marketplace.AMAZON && reportType === 'ORDERS') {
         this.amazonOrdersValidator.validate(headers);
 
@@ -94,7 +147,14 @@ export class ReportImportsService {
           marketplace,
           orders: groupedOrders,
         });
-      } else if (
+
+        successMessage = 'Amazon orders processed successfully.';
+      }
+
+      // ==========================================
+      // FLIPKART - ORDER REPORT
+      // ==========================================
+      else if (
         marketplace === Marketplace.FLIPKART &&
         reportType === 'ORDERS'
       ) {
@@ -108,14 +168,94 @@ export class ReportImportsService {
           marketplace,
           orders: groupedOrders,
         });
+
+        successMessage = 'Flipkart orders processed successfully.';
       }
+
+      // ==========================================
+      // MEESHO - ORDER REPORT
+      // ==========================================
+      else if (marketplace === Marketplace.MEESHO && reportType === 'ORDERS') {
+        this.meeshoOrdersValidator.validate(headers);
+
+        const normalizedRows = this.meeshoMapper.mapRows(rows);
+        const groupedOrders = this.orderGroupMapper.groupRows(normalizedRows);
+
+        importResult = await this.orderImportService.importOrders({
+          userId,
+          marketplace,
+          orders: groupedOrders,
+        });
+
+        successMessage = 'Meesho orders processed successfully.';
+      }
+
+      // ==========================================
+      // AMAZON - EXPENSE REPORT
+      // ==========================================
+      else if (
+        marketplace === Marketplace.AMAZON &&
+        reportType === 'EXPENSES'
+      ) {
+        this.amazonExpensesValidator.validate(headers);
+
+        const normalizedExpenses = this.amazonExpenseMapper.mapRows(rows);
+        const groupedExpenses =
+          this.expenseGroupMapper.groupRows(normalizedExpenses);
+
+        importResult = await this.expenseImportService.importExpenses({
+          userId,
+          marketplace,
+          expenses: groupedExpenses,
+        });
+
+        successMessage = 'Amazon expenses processed successfully.';
+      }
+
+      // ==========================================
+      // FLIPKART - EXPENSE REPORT
+      // ==========================================
+      else if (
+        marketplace === Marketplace.FLIPKART &&
+        reportType === 'EXPENSES'
+      ) {
+        this.flipkartExpensesValidator.validate(headers);
+
+        const normalizedExpenses = this.flipkartExpenseMapper.mapRows(rows);
+        const groupedExpenses =
+          this.expenseGroupMapper.groupRows(normalizedExpenses);
+
+        importResult = await this.expenseImportService.importExpenses({
+          userId,
+          marketplace,
+          expenses: groupedExpenses,
+        });
+
+        successMessage = 'Flipkart expenses processed successfully.';
+      }
+
+      // ==========================================
+      // UNSUPPORTED MARKETPLACE / REPORT TYPE
+      // ==========================================
+      else {
+        throw new BadRequestException(
+          `Unsupported report type "${reportType}" for marketplace "${marketplace}".`,
+        );
+      }
+
+      // Count successfully imported records
+      const processedRows =
+        importResult?.importedOrders ??
+        importResult?.importedExpenses ??
+        importResult?.importedItems ??
+        0;
 
       const updatedImport = await this.prisma.reportImport.update({
         where: { id: reportImport.id },
         data: {
           status: 'COMPLETED',
           totalRows: rows.length,
-          processedRows: importResult?.importedItems ?? 0,
+          processedRows,
           errorMessage: null,
         },
         select: {
@@ -131,9 +271,7 @@ export class ReportImportsService {
       });
 
       return {
-        message: importResult
-          ? 'Report uploaded and orders processed successfully.'
-          : 'Report uploaded and validated successfully.',
+        message: successMessage,
         data: updatedImport,
         headers,
         preview: rows.slice(0, 10),
@@ -157,6 +295,9 @@ export class ReportImportsService {
     }
   }
 
+  // ==========================================
+  // GET ALL REPORT IMPORTS
+  // ==========================================
   async findAll(userId: string) {
     return this.prisma.reportImport.findMany({
       where: { userId },
@@ -178,12 +319,12 @@ export class ReportImportsService {
     });
   }
 
+  // ==========================================
+  // GET SINGLE REPORT IMPORT
+  // ==========================================
   async findOne(userId: string, id: string) {
     const reportImport = await this.prisma.reportImport.findFirst({
-      where: {
-        id,
-        userId,
-      },
+      where: { id, userId },
       select: {
         id: true,
         marketplace: true,
@@ -205,12 +346,12 @@ export class ReportImportsService {
     return reportImport;
   }
 
+  // ==========================================
+  // DELETE REPORT IMPORT
+  // ==========================================
   async remove(userId: string, id: string) {
     const reportImport = await this.prisma.reportImport.findFirst({
-      where: {
-        id,
-        userId,
-      },
+      where: { id, userId },
     });
 
     if (!reportImport) {
@@ -230,6 +371,9 @@ export class ReportImportsService {
     };
   }
 
+  // ==========================================
+  // PREVIEW UPLOADED REPORT
+  // ==========================================
   async findPreview(userId: string, id: string) {
     const reportImport = await this.prisma.reportImport.findFirst({
       where: { id, userId },
@@ -250,7 +394,6 @@ export class ReportImportsService {
     }
 
     const buffer = await this.fileStorage.read(reportImport.storageKey);
-
     const extension = extname(reportImport.storageKey).toLowerCase();
 
     const rows =
