@@ -1,7 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Marketplace, Prisma } from '@prisma/client';
+import { Marketplace, OrderStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { GroupedOrder } from '../mappers/order-group.mapper.js';
+import { NormalizedOrderStatus } from '../mappers/normalized-order.mapper.js';
 
 interface ImportOrdersInput {
   userId: string;
@@ -16,6 +17,19 @@ interface ImportOrdersResult {
   unmatchedSkus: string[];
   duplicateOrders: string[];
 }
+
+const ORDER_STATUS_MAP: Record<NormalizedOrderStatus, OrderStatus | null> = {
+  PENDING: OrderStatus.PENDING,
+  CONFIRMED: OrderStatus.CONFIRMED,
+  SHIPPED: OrderStatus.SHIPPED,
+  DELIVERED: OrderStatus.DELIVERED,
+  CANCELLED: OrderStatus.CANCELLED,
+  RETURN_REQUESTED: OrderStatus.RETURN_REQUESTED,
+  RETURNED: OrderStatus.RETURNED,
+  RTO_INITIATED: OrderStatus.RTO_INITIATED,
+  RTO: OrderStatus.RTO,
+  UNKNOWN: null,
+};
 
 @Injectable()
 export class OrderImportService {
@@ -32,7 +46,6 @@ export class OrderImportService {
       duplicateOrders: [],
     };
 
-    // Avoid unnecessary database queries for empty imports.
     if (input.orders.length === 0) {
       return result;
     }
@@ -45,7 +58,6 @@ export class OrderImportService {
       ),
     ];
 
-    // Find marketplace listings belonging to this seller.
     const listings = await this.prisma.marketplaceListing.findMany({
       where: {
         marketplace: input.marketplace,
@@ -69,7 +81,18 @@ export class OrderImportService {
     );
 
     for (const order of input.orders) {
-      // An order is imported only when every item SKU is matched.
+      const orderStatus = ORDER_STATUS_MAP[order.orderStatus];
+
+      if (!orderStatus) {
+        result.skippedOrders++;
+
+        this.logger.warn(
+          `Skipping order ${order.externalOrderId}: unsupported order status.`,
+        );
+
+        continue;
+      }
+
       const unmatchedItems = order.items.filter(
         (item) => !listingMap.has(item.sellerSku),
       );
@@ -108,7 +131,7 @@ export class OrderImportService {
               userId: input.userId,
               marketplace: input.marketplace,
               externalOrderId: order.externalOrderId,
-              orderStatus: order.orderStatus as never,
+              orderStatus,
               orderDate: order.orderDate,
               totalAmount: new Prisma.Decimal(order.totalAmount),
 
