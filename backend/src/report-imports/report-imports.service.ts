@@ -3,9 +3,7 @@ import {
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
-import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
-import { extname, join } from 'node:path';
+import { extname } from 'node:path';
 
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateReportImportDto } from './dto/create-report-import.dto.js';
@@ -14,6 +12,7 @@ import { ExcelParser } from './parsers/excel.parser.js';
 import { ReportValidator } from './validators/report.validator.js';
 import { AmazonOrdersValidator } from './validators/amazon-orders.validator.js';
 import { FlipkartOrdersValidator } from './validators/flipkart-orders.validator.js';
+import { FileStorageService } from './storage/file-storage.service.js';
 
 @Injectable()
 export class ReportImportsService {
@@ -24,6 +23,7 @@ export class ReportImportsService {
     private readonly reportValidator: ReportValidator,
     private readonly amazonOrdersValidator: AmazonOrdersValidator,
     private readonly flipkartOrdersValidator: FlipkartOrdersValidator,
+    private readonly fileStorage: FileStorageService,
   ) {}
 
   async create(
@@ -33,13 +33,10 @@ export class ReportImportsService {
   ) {
     const extension = extname(file.originalname).toLowerCase();
 
-    const storedFileName = `${randomUUID()}${extension}`;
-    const uploadDirectory = join(process.cwd(), 'uploads', 'reports');
-    const filePath = join(uploadDirectory, storedFileName);
-    const storageKey = `reports/${storedFileName}`;
-
-    await mkdir(uploadDirectory, { recursive: true });
-    await writeFile(filePath, file.buffer, { flag: 'wx' });
+    const { storageKey } = await this.fileStorage.save(
+      file.buffer,
+      file.originalname,
+    );
 
     let reportImport;
 
@@ -56,7 +53,7 @@ export class ReportImportsService {
         },
       });
     } catch {
-      await unlink(filePath).catch(() => undefined);
+      await this.fileStorage.delete(storageKey).catch(() => undefined);
 
       throw new InternalServerErrorException(
         'Unable to create report import record.',
@@ -186,19 +183,13 @@ export class ReportImportsService {
       throw new NotFoundException('Report import not found.');
     }
 
-    if (reportImport.storageKey) {
-      const filePath = join(process.cwd(), 'uploads', reportImport.storageKey);
-
-      await unlink(filePath).catch((error: NodeJS.ErrnoException) => {
-        if (error.code !== 'ENOENT') {
-          throw error;
-        }
-      });
-    }
-
     await this.prisma.reportImport.delete({
       where: { id },
     });
+
+    if (reportImport.storageKey) {
+      await this.fileStorage.delete(reportImport.storageKey);
+    }
 
     return {
       message: 'Report import deleted successfully.',
@@ -224,15 +215,7 @@ export class ReportImportsService {
       throw new NotFoundException('Uploaded report file not found.');
     }
 
-    const filePath = join(process.cwd(), 'uploads', reportImport.storageKey);
-
-    let buffer: Buffer;
-
-    try {
-      buffer = await readFile(filePath);
-    } catch {
-      throw new NotFoundException('Uploaded report file is unavailable.');
-    }
+    const buffer = await this.fileStorage.read(reportImport.storageKey);
 
     const extension = extname(reportImport.storageKey).toLowerCase();
 
