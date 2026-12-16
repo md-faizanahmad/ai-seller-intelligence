@@ -7,6 +7,7 @@ import { ExcelParser } from './parsers/excel.parser.js';
 import { ReportValidator } from './validators/report.validator.js';
 import { AmazonOrdersValidator } from './validators/amazon-orders.validator.js';
 import { FlipkartOrdersValidator } from './validators/flipkart-orders.validator.js';
+import { FileStorageService } from './storage/file-storage.service.js';
 
 @Module({
   controllers: [ReportImportsController],
@@ -17,6 +18,7 @@ import { FlipkartOrdersValidator } from './validators/flipkart-orders.validator.
     ReportValidator,
     AmazonOrdersValidator,
     FlipkartOrdersValidator,
+    FileStorageService,
   ],
   exports: [ReportImportsService],
 })
