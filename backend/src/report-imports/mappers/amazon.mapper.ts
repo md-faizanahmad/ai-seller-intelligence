@@ -1,7 +1,13 @@
 import { Injectable } from '@nestjs/common';
+import {
+  NormalizedOrderMapper,
+  NormalizedOrderRow,
+} from './normalized-order.mapper.js';
 
 @Injectable()
 export class AmazonMapper {
+  constructor(private readonly normalizedOrderMapper: NormalizedOrderMapper) {}
+
   private readonly headerMappings: Record<string, string> = {
     'amazon-order-id': 'externalOrderId',
     'order-id': 'externalOrderId',
@@ -16,20 +22,52 @@ export class AmazonMapper {
     'item-price-amount': 'unitPrice',
   };
 
-  mapRows(rows: Record<string, string>[]): Record<string, string>[] {
-    return rows.map((row) => {
-      const normalizedRow: Record<string, string> = {};
+  mapRows(rows: Record<string, string>[]): NormalizedOrderRow[] {
+    return rows.map((row, index) => {
+      const normalizedHeaders = this.normalizeHeaders(row);
+      const orderDate = this.normalizedOrderMapper.parseDate(
+        normalizedHeaders.orderDate ?? '',
+      );
+      const quantity = this.normalizedOrderMapper.parseQuantity(
+        normalizedHeaders.quantity ?? '',
+      );
 
-      for (const [header, value] of Object.entries(row)) {
-        const normalizedHeader = header.trim().toLowerCase();
-        const internalField = this.headerMappings[normalizedHeader];
+      const externalOrderId = normalizedHeaders.externalOrderId?.trim();
+      const sellerSku = normalizedHeaders.sellerSku?.trim();
 
-        if (internalField) {
-          normalizedRow[internalField] = value;
-        }
+      if (!externalOrderId || !sellerSku || !orderDate || !quantity) {
+        throw new Error(`Invalid Amazon order data at row ${index + 1}.`);
       }
 
-      return normalizedRow;
+      return {
+        externalOrderId,
+        orderDate,
+        orderStatus: this.normalizedOrderMapper.normalizeStatus(
+          normalizedHeaders.orderStatus ?? '',
+        ),
+        sellerSku,
+        quantity,
+        unitPrice: this.normalizedOrderMapper.parsePrice(
+          normalizedHeaders.unitPrice ?? '',
+        ),
+      };
     });
+  }
+
+  private normalizeHeaders(
+    row: Record<string, string>,
+  ): Record<string, string> {
+    const normalized: Record<string, string> = {};
+
+    for (const [header, value] of Object.entries(row)) {
+      const key = header.trim().toLowerCase();
+      const mappedKey = this.headerMappings[key];
+
+      if (mappedKey) {
+        normalized[mappedKey] = value;
+      }
+    }
+
+    return normalized;
   }
 }
