@@ -9,16 +9,17 @@ import { Marketplace } from '@prisma/client';
 
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateReportImportDto } from './dto/create-report-import.dto.js';
-
 import { CsvParser } from './parsers/csv.parser.js';
 import { ExcelParser } from './parsers/excel.parser.js';
-
 import { ReportValidator } from './validators/report.validator.js';
+
 import { AmazonOrdersValidator } from './validators/amazon-orders.validator.js';
 import { FlipkartOrdersValidator } from './validators/flipkart-orders.validator.js';
 import { MeeshoOrdersValidator } from './validators/meesho-orders.validator.js';
+
 import { AmazonExpensesValidator } from './validators/amazon-expenses.validator.js';
 import { FlipkartExpensesValidator } from './validators/flipkart-expenses.validator.js';
+import { MeeshoExpensesValidator } from './validators/meesho-expenses.validator.js';
 
 import { FileStorageService } from './storage/file-storage.service.js';
 
@@ -26,12 +27,12 @@ import { AmazonMapper } from './mappers/amazon.mapper.js';
 import { FlipkartMapper } from './mappers/flipkart.mapper.js';
 import { MeeshoMapper } from './mappers/meesho.mapper.js';
 import { OrderGroupMapper } from './mappers/order-group.mapper.js';
+import { OrderImportService } from './services/order-import.service.js';
 
 import { AmazonExpenseMapper } from './mappers/amazon-expense.mapper.js';
 import { FlipkartExpenseMapper } from './mappers/flipkart-expense.mapper.js';
+import { MeeshoExpenseMapper } from './mappers/meesho-expense.mapper.js';
 import { ExpenseGroupMapper } from './mappers/expense-group.mapper.js';
-
-import { OrderImportService } from './services/order-import.service.js';
 import { ExpenseImportService } from './services/expense-import.service.js';
 
 @Injectable()
@@ -50,22 +51,22 @@ export class ReportImportsService {
     // Expense report validators
     private readonly amazonExpensesValidator: AmazonExpensesValidator,
     private readonly flipkartExpensesValidator: FlipkartExpensesValidator,
+    private readonly meeshoExpensesValidator: MeeshoExpensesValidator,
 
     private readonly fileStorage: FileStorageService,
 
-    // Order report mappers
+    // Order mappers and services
     private readonly amazonMapper: AmazonMapper,
     private readonly flipkartMapper: FlipkartMapper,
     private readonly meeshoMapper: MeeshoMapper,
     private readonly orderGroupMapper: OrderGroupMapper,
+    private readonly orderImportService: OrderImportService,
 
-    // Expense report mappers
+    // Expense mappers and services
     private readonly amazonExpenseMapper: AmazonExpenseMapper,
     private readonly flipkartExpenseMapper: FlipkartExpenseMapper,
+    private readonly meeshoExpenseMapper: MeeshoExpenseMapper,
     private readonly expenseGroupMapper: ExpenseGroupMapper,
-
-    // Database import services
-    private readonly orderImportService: OrderImportService,
     private readonly expenseImportService: ExpenseImportService,
   ) {}
 
@@ -104,7 +105,6 @@ export class ReportImportsService {
     }
 
     try {
-      // Parse uploaded CSV or Excel file
       const rows =
         extension === '.csv'
           ? this.csvParser.parseFile(file.buffer)
@@ -149,12 +149,11 @@ export class ReportImportsService {
         });
 
         successMessage = 'Amazon orders processed successfully.';
-      }
 
-      // ==========================================
-      // FLIPKART - ORDER REPORT
-      // ==========================================
-      else if (
+        // ==========================================
+        // FLIPKART - ORDER REPORT
+        // ==========================================
+      } else if (
         marketplace === Marketplace.FLIPKART &&
         reportType === 'ORDERS'
       ) {
@@ -170,12 +169,14 @@ export class ReportImportsService {
         });
 
         successMessage = 'Flipkart orders processed successfully.';
-      }
 
-      // ==========================================
-      // MEESHO - ORDER REPORT
-      // ==========================================
-      else if (marketplace === Marketplace.MEESHO && reportType === 'ORDERS') {
+        // ==========================================
+        // MEESHO - ORDER REPORT
+        // ==========================================
+      } else if (
+        marketplace === Marketplace.MEESHO &&
+        reportType === 'ORDERS'
+      ) {
         this.meeshoOrdersValidator.validate(headers);
 
         const normalizedRows = this.meeshoMapper.mapRows(rows);
@@ -188,12 +189,11 @@ export class ReportImportsService {
         });
 
         successMessage = 'Meesho orders processed successfully.';
-      }
 
-      // ==========================================
-      // AMAZON - EXPENSE REPORT
-      // ==========================================
-      else if (
+        // ==========================================
+        // AMAZON - EXPENSE REPORT
+        // ==========================================
+      } else if (
         marketplace === Marketplace.AMAZON &&
         reportType === 'EXPENSES'
       ) {
@@ -210,12 +210,11 @@ export class ReportImportsService {
         });
 
         successMessage = 'Amazon expenses processed successfully.';
-      }
 
-      // ==========================================
-      // FLIPKART - EXPENSE REPORT
-      // ==========================================
-      else if (
+        // ==========================================
+        // FLIPKART - EXPENSE REPORT
+        // ==========================================
+      } else if (
         marketplace === Marketplace.FLIPKART &&
         reportType === 'EXPENSES'
       ) {
@@ -232,18 +231,38 @@ export class ReportImportsService {
         });
 
         successMessage = 'Flipkart expenses processed successfully.';
-      }
 
-      // ==========================================
-      // UNSUPPORTED MARKETPLACE / REPORT TYPE
-      // ==========================================
-      else {
+        // ==========================================
+        // MEESHO - EXPENSE REPORT
+        // ==========================================
+      } else if (
+        marketplace === Marketplace.MEESHO &&
+        reportType === 'EXPENSES'
+      ) {
+        this.meeshoExpensesValidator.validate(headers);
+
+        const normalizedExpenses = this.meeshoExpenseMapper.mapRows(rows);
+        const groupedExpenses =
+          this.expenseGroupMapper.groupRows(normalizedExpenses);
+
+        importResult = await this.expenseImportService.importExpenses({
+          userId,
+          marketplace,
+          expenses: groupedExpenses,
+        });
+
+        successMessage = 'Meesho expenses processed successfully.';
+
+        // ==========================================
+        // UNSUPPORTED REPORT TYPE
+        // ==========================================
+      } else {
         throw new BadRequestException(
           `Unsupported report type "${reportType}" for marketplace "${marketplace}".`,
         );
       }
 
-      // Count successfully imported records
+      // Support processed row counts for both order and expense imports.
       const processedRows =
         importResult?.importedOrders ??
         importResult?.importedExpenses ??
@@ -372,7 +391,7 @@ export class ReportImportsService {
   }
 
   // ==========================================
-  // PREVIEW UPLOADED REPORT
+  // PREVIEW REPORT IMPORT
   // ==========================================
   async findPreview(userId: string, id: string) {
     const reportImport = await this.prisma.reportImport.findFirst({
