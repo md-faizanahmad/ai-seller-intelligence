@@ -26,6 +26,8 @@ import { NormalizedExpenseMapper } from './mappers/normalized-expense.mapper.js'
 import { AmazonExpenseMapper } from './mappers/amazon-expense.mapper.js';
 import { ExpenseGroupMapper } from './mappers/expense-group.mapper.js';
 import { ExpenseImportService } from './services/expense-import.service.js';
+import { FlipkartExpenseMapper } from './mappers/flipkart-expense.mapper.js';
+import { FlipkartExpensesValidator } from './validators/flipkart-expenses.validator.js';
 
 @Module({
   imports: [PrismaModule],
@@ -51,6 +53,9 @@ import { ExpenseImportService } from './services/expense-import.service.js';
     AmazonExpenseMapper,
     ExpenseGroupMapper,
     ExpenseImportService,
+
+    FlipkartExpensesValidator,
+    FlipkartExpenseMapper,
   ],
   exports: [ReportImportsService],
 })
