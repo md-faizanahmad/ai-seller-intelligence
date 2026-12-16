@@ -23,6 +23,8 @@ import { ExpenseGroupMapper } from './mappers/expense-group.mapper.js';
 import { ExpenseImportService } from './services/expense-import.service.js';
 import { FlipkartExpensesValidator } from './validators/flipkart-expenses.validator.js';
 import { FlipkartExpenseMapper } from './mappers/flipkart-expense.mapper.js';
+import { MeeshoOrdersValidator } from './validators/meesho-orders.validator.js';
+import { MeeshoMapper } from './mappers/meesho.mapper.js';
 
 describe('ReportImportsService', () => {
   let service: ReportImportsService;
@@ -194,6 +196,18 @@ describe('ReportImportsService', () => {
           provide: FlipkartExpenseMapper,
           useValue: mockFlipkartExpenseMapper,
         },
+        {
+          provide: MeeshoOrdersValidator,
+          useValue: {
+            validate: vi.fn(),
+          },
+        },
+        {
+          provide: MeeshoMapper,
+          useValue: {
+            mapRows: vi.fn(),
+          },
+        },
       ],
     }).compile();
 
@@ -254,7 +268,7 @@ describe('ReportImportsService', () => {
     expect(mockAmazonOrdersValidator.validate).toHaveBeenCalled();
 
     expect(result).toEqual({
-      message: 'Report uploaded and orders processed successfully.',
+      message: 'Amazon orders processed successfully.',
       data: mockImport,
       headers: ['order-id', 'sku', 'quantity'],
       preview: rows,
