@@ -10,21 +10,23 @@ import { ExcelParser } from './parsers/excel.parser.js';
 import { ReportValidator } from './validators/report.validator.js';
 import { AmazonOrdersValidator } from './validators/amazon-orders.validator.js';
 import { FlipkartOrdersValidator } from './validators/flipkart-orders.validator.js';
+import { MeeshoOrdersValidator } from './validators/meesho-orders.validator.js';
+import { AmazonExpensesValidator } from './validators/amazon-expenses.validator.js';
+import { FlipkartExpensesValidator } from './validators/flipkart-expenses.validator.js';
+import { MeeshoExpensesValidator } from './validators/meesho-expenses.validator.js';
 import { FileStorageService } from './storage/file-storage.service.js';
 
 import { AmazonMapper } from './mappers/amazon.mapper.js';
 import { FlipkartMapper } from './mappers/flipkart.mapper.js';
-import { OrderGroupMapper } from './mappers/order-group.mapper.js';
-import { OrderImportService } from './services/order-import.service.js';
-
-import { AmazonExpensesValidator } from './validators/amazon-expenses.validator.js';
-import { AmazonExpenseMapper } from './mappers/amazon-expense.mapper.js';
-import { ExpenseGroupMapper } from './mappers/expense-group.mapper.js';
-import { ExpenseImportService } from './services/expense-import.service.js';
-import { FlipkartExpensesValidator } from './validators/flipkart-expenses.validator.js';
-import { FlipkartExpenseMapper } from './mappers/flipkart-expense.mapper.js';
-import { MeeshoOrdersValidator } from './validators/meesho-orders.validator.js';
 import { MeeshoMapper } from './mappers/meesho.mapper.js';
+import { OrderGroupMapper } from './mappers/order-group.mapper.js';
+import { AmazonExpenseMapper } from './mappers/amazon-expense.mapper.js';
+import { FlipkartExpenseMapper } from './mappers/flipkart-expense.mapper.js';
+import { MeeshoExpenseMapper } from './mappers/meesho-expense.mapper.js';
+import { ExpenseGroupMapper } from './mappers/expense-group.mapper.js';
+
+import { OrderImportService } from './services/order-import.service.js';
+import { ExpenseImportService } from './services/expense-import.service.js';
 
 describe('ReportImportsService', () => {
   let service: ReportImportsService;
@@ -61,6 +63,22 @@ describe('ReportImportsService', () => {
     validate: vi.fn(),
   };
 
+  const mockMeeshoOrdersValidator = {
+    validate: vi.fn(),
+  };
+
+  const mockAmazonExpensesValidator = {
+    validate: vi.fn(),
+  };
+
+  const mockFlipkartExpensesValidator = {
+    validate: vi.fn(),
+  };
+
+  const mockMeeshoExpensesValidator = {
+    validate: vi.fn(),
+  };
+
   const mockFileStorage = {
     save: vi.fn(),
     read: vi.fn(),
@@ -75,6 +93,10 @@ describe('ReportImportsService', () => {
     mapRows: vi.fn(),
   };
 
+  const mockMeeshoMapper = {
+    mapRows: vi.fn(),
+  };
+
   const mockOrderGroupMapper = {
     groupRows: vi.fn(),
   };
@@ -83,11 +105,15 @@ describe('ReportImportsService', () => {
     importOrders: vi.fn(),
   };
 
-  const mockAmazonExpensesValidator = {
-    validate: vi.fn(),
+  const mockAmazonExpenseMapper = {
+    mapRows: vi.fn(),
   };
 
-  const mockAmazonExpenseMapper = {
+  const mockFlipkartExpenseMapper = {
+    mapRows: vi.fn(),
+  };
+
+  const mockMeeshoExpenseMapper = {
     mapRows: vi.fn(),
   };
 
@@ -97,14 +123,6 @@ describe('ReportImportsService', () => {
 
   const mockExpenseImportService = {
     importExpenses: vi.fn(),
-  };
-
-  const mockFlipkartExpensesValidator = {
-    validate: vi.fn(),
-  };
-
-  const mockFlipkartExpenseMapper = {
-    mapRows: vi.fn(),
   };
 
   const mockFile = {
@@ -144,12 +162,15 @@ describe('ReportImportsService', () => {
 
     mockAmazonMapper.mapRows.mockReturnValue([]);
     mockFlipkartMapper.mapRows.mockReturnValue([]);
-    mockOrderGroupMapper.groupRows.mockReturnValue([]);
+    mockMeeshoMapper.mapRows.mockReturnValue([]);
 
+    mockOrderGroupMapper.groupRows.mockReturnValue([]);
     mockOrderImportService.importOrders.mockResolvedValue(mockOrderResult);
 
     mockAmazonExpenseMapper.mapRows.mockReturnValue([]);
     mockFlipkartExpenseMapper.mapRows.mockReturnValue([]);
+    mockMeeshoExpenseMapper.mapRows.mockReturnValue([]);
+
     mockExpenseGroupMapper.groupRows.mockReturnValue([]);
 
     mockExpenseImportService.importExpenses.mockResolvedValue({
@@ -161,10 +182,12 @@ describe('ReportImportsService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ReportImportsService,
+
         { provide: PrismaService, useValue: mockPrismaService },
         { provide: CsvParser, useValue: mockCsvParser },
         { provide: ExcelParser, useValue: mockExcelParser },
         { provide: ReportValidator, useValue: mockReportValidator },
+
         {
           provide: AmazonOrdersValidator,
           useValue: mockAmazonOrdersValidator,
@@ -173,41 +196,48 @@ describe('ReportImportsService', () => {
           provide: FlipkartOrdersValidator,
           useValue: mockFlipkartOrdersValidator,
         },
-        { provide: FileStorageService, useValue: mockFileStorage },
-        { provide: AmazonMapper, useValue: mockAmazonMapper },
-        { provide: FlipkartMapper, useValue: mockFlipkartMapper },
-        { provide: OrderGroupMapper, useValue: mockOrderGroupMapper },
-        { provide: OrderImportService, useValue: mockOrderImportService },
+        {
+          provide: MeeshoOrdersValidator,
+          useValue: mockMeeshoOrdersValidator,
+        },
+
         {
           provide: AmazonExpensesValidator,
           useValue: mockAmazonExpensesValidator,
         },
         {
-          provide: AmazonExpenseMapper,
-          useValue: mockAmazonExpenseMapper,
-        },
-        { provide: ExpenseGroupMapper, useValue: mockExpenseGroupMapper },
-        { provide: ExpenseImportService, useValue: mockExpenseImportService },
-        {
           provide: FlipkartExpensesValidator,
           useValue: mockFlipkartExpensesValidator,
+        },
+        {
+          provide: MeeshoExpensesValidator,
+          useValue: mockMeeshoExpensesValidator,
+        },
+
+        { provide: FileStorageService, useValue: mockFileStorage },
+
+        { provide: AmazonMapper, useValue: mockAmazonMapper },
+        { provide: FlipkartMapper, useValue: mockFlipkartMapper },
+        { provide: MeeshoMapper, useValue: mockMeeshoMapper },
+
+        { provide: OrderGroupMapper, useValue: mockOrderGroupMapper },
+        { provide: OrderImportService, useValue: mockOrderImportService },
+
+        {
+          provide: AmazonExpenseMapper,
+          useValue: mockAmazonExpenseMapper,
         },
         {
           provide: FlipkartExpenseMapper,
           useValue: mockFlipkartExpenseMapper,
         },
         {
-          provide: MeeshoOrdersValidator,
-          useValue: {
-            validate: vi.fn(),
-          },
+          provide: MeeshoExpenseMapper,
+          useValue: mockMeeshoExpenseMapper,
         },
-        {
-          provide: MeeshoMapper,
-          useValue: {
-            mapRows: vi.fn(),
-          },
-        },
+
+        { provide: ExpenseGroupMapper, useValue: mockExpenseGroupMapper },
+        { provide: ExpenseImportService, useValue: mockExpenseImportService },
       ],
     }).compile();
 
@@ -232,6 +262,7 @@ describe('ReportImportsService', () => {
     });
 
     mockCsvParser.parseFile.mockReturnValue(rows);
+
     mockReportValidator.validateHeaders.mockReturnValue([
       'order-id',
       'sku',
@@ -290,6 +321,7 @@ describe('ReportImportsService', () => {
     });
 
     mockCsvParser.parseFile.mockReturnValue(rows);
+
     mockReportValidator.validateHeaders.mockReturnValue([
       'order id',
       'seller sku',
