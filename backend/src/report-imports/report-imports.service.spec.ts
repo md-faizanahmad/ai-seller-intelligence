@@ -11,6 +11,11 @@ import { AmazonOrdersValidator } from './validators/amazon-orders.validator.js';
 import { FlipkartOrdersValidator } from './validators/flipkart-orders.validator.js';
 import { FileStorageService } from './storage/file-storage.service.js';
 
+import { AmazonMapper } from './mappers/amazon.mapper.js';
+import { FlipkartMapper } from './mappers/flipkart.mapper.js';
+import { OrderGroupMapper } from './mappers/order-group.mapper.js';
+import { OrderImportService } from './services/order-import.service.js';
+
 describe('ReportImportsService', () => {
   let service: ReportImportsService;
 
@@ -108,6 +113,36 @@ describe('ReportImportsService', () => {
           provide: FileStorageService,
           useValue: mockFileStorage,
         },
+        {
+          provide: AmazonMapper,
+          useValue: {
+            mapRows: vi.fn().mockReturnValue([]),
+          },
+        },
+        {
+          provide: FlipkartMapper,
+          useValue: {
+            mapRows: vi.fn().mockReturnValue([]),
+          },
+        },
+        {
+          provide: OrderGroupMapper,
+          useValue: {
+            groupRows: vi.fn().mockReturnValue([]),
+          },
+        },
+        {
+          provide: OrderImportService,
+          useValue: {
+            importOrders: vi.fn().mockResolvedValue({
+              importedOrders: 0,
+              importedItems: 0,
+              skippedOrders: 0,
+              unmatchedSkus: [],
+              duplicateOrders: [],
+            }),
+          },
+        },
       ],
     }).compile();
 
@@ -168,10 +203,17 @@ describe('ReportImportsService', () => {
     expect(mockAmazonOrdersValidator.validate).toHaveBeenCalled();
 
     expect(result).toEqual({
-      message: 'Report uploaded and validated successfully.',
+      message: 'Report uploaded and orders processed successfully.',
       data: mockImport,
       headers: ['order-id', 'sku', 'quantity'],
       preview: rows,
+      importResult: {
+        importedOrders: 0,
+        importedItems: 0,
+        skippedOrders: 0,
+        unmatchedSkus: [],
+        duplicateOrders: [],
+      },
     });
   });
 
