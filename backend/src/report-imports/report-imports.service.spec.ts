@@ -1,6 +1,7 @@
 import { InternalServerErrorException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Marketplace } from '@prisma/client';
 
 import { ReportImportsService } from './report-imports.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -20,6 +21,8 @@ import { AmazonExpensesValidator } from './validators/amazon-expenses.validator.
 import { AmazonExpenseMapper } from './mappers/amazon-expense.mapper.js';
 import { ExpenseGroupMapper } from './mappers/expense-group.mapper.js';
 import { ExpenseImportService } from './services/expense-import.service.js';
+import { FlipkartExpensesValidator } from './validators/flipkart-expenses.validator.js';
+import { FlipkartExpenseMapper } from './mappers/flipkart-expense.mapper.js';
 
 describe('ReportImportsService', () => {
   let service: ReportImportsService;
@@ -62,10 +65,52 @@ describe('ReportImportsService', () => {
     delete: vi.fn(),
   };
 
+  const mockAmazonMapper = {
+    mapRows: vi.fn(),
+  };
+
+  const mockFlipkartMapper = {
+    mapRows: vi.fn(),
+  };
+
+  const mockOrderGroupMapper = {
+    groupRows: vi.fn(),
+  };
+
+  const mockOrderImportService = {
+    importOrders: vi.fn(),
+  };
+
+  const mockAmazonExpensesValidator = {
+    validate: vi.fn(),
+  };
+
+  const mockAmazonExpenseMapper = {
+    mapRows: vi.fn(),
+  };
+
+  const mockExpenseGroupMapper = {
+    groupRows: vi.fn(),
+  };
+
+  const mockExpenseImportService = {
+    importExpenses: vi.fn(),
+  };
+
+  const mockFlipkartExpensesValidator = {
+    validate: vi.fn(),
+  };
+
+  const mockFlipkartExpenseMapper = {
+    mapRows: vi.fn(),
+  };
+
   const mockFile = {
+    fieldname: 'file',
     originalname: 'orders.csv',
-    buffer: Buffer.from('order-id,sku,quantity\nORD-001,SKU-001,2'),
+    encoding: '7bit',
     mimetype: 'text/csv',
+    buffer: Buffer.from('order-id,sku,quantity\nORD-001,SKU-001,2'),
     size: 100,
   } as Express.Multer.File;
 
@@ -80,6 +125,14 @@ describe('ReportImportsService', () => {
     createdAt: new Date(),
   };
 
+  const mockOrderResult = {
+    importedOrders: 0,
+    importedItems: 0,
+    skippedOrders: 0,
+    unmatchedSkus: [],
+    duplicateOrders: [],
+  };
+
   beforeEach(async () => {
     vi.resetAllMocks();
 
@@ -87,25 +140,29 @@ describe('ReportImportsService', () => {
     mockFileStorage.read.mockResolvedValue(mockFile.buffer);
     mockFileStorage.delete.mockResolvedValue(undefined);
 
+    mockAmazonMapper.mapRows.mockReturnValue([]);
+    mockFlipkartMapper.mapRows.mockReturnValue([]);
+    mockOrderGroupMapper.groupRows.mockReturnValue([]);
+
+    mockOrderImportService.importOrders.mockResolvedValue(mockOrderResult);
+
+    mockAmazonExpenseMapper.mapRows.mockReturnValue([]);
+    mockFlipkartExpenseMapper.mapRows.mockReturnValue([]);
+    mockExpenseGroupMapper.groupRows.mockReturnValue([]);
+
+    mockExpenseImportService.importExpenses.mockResolvedValue({
+      importedExpenses: 0,
+      skippedExpenses: 0,
+      unmatchedSkus: [],
+    });
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ReportImportsService,
-        {
-          provide: PrismaService,
-          useValue: mockPrismaService,
-        },
-        {
-          provide: CsvParser,
-          useValue: mockCsvParser,
-        },
-        {
-          provide: ExcelParser,
-          useValue: mockExcelParser,
-        },
-        {
-          provide: ReportValidator,
-          useValue: mockReportValidator,
-        },
+        { provide: PrismaService, useValue: mockPrismaService },
+        { provide: CsvParser, useValue: mockCsvParser },
+        { provide: ExcelParser, useValue: mockExcelParser },
+        { provide: ReportValidator, useValue: mockReportValidator },
         {
           provide: AmazonOrdersValidator,
           useValue: mockAmazonOrdersValidator,
@@ -114,68 +171,28 @@ describe('ReportImportsService', () => {
           provide: FlipkartOrdersValidator,
           useValue: mockFlipkartOrdersValidator,
         },
-        {
-          provide: FileStorageService,
-          useValue: mockFileStorage,
-        },
-        {
-          provide: AmazonMapper,
-          useValue: {
-            mapRows: vi.fn().mockReturnValue([]),
-          },
-        },
-        {
-          provide: FlipkartMapper,
-          useValue: {
-            mapRows: vi.fn().mockReturnValue([]),
-          },
-        },
-        {
-          provide: OrderGroupMapper,
-          useValue: {
-            groupRows: vi.fn().mockReturnValue([]),
-          },
-        },
-        {
-          provide: OrderImportService,
-          useValue: {
-            importOrders: vi.fn().mockResolvedValue({
-              importedOrders: 0,
-              importedItems: 0,
-              skippedOrders: 0,
-              unmatchedSkus: [],
-              duplicateOrders: [],
-            }),
-          },
-        },
-
+        { provide: FileStorageService, useValue: mockFileStorage },
+        { provide: AmazonMapper, useValue: mockAmazonMapper },
+        { provide: FlipkartMapper, useValue: mockFlipkartMapper },
+        { provide: OrderGroupMapper, useValue: mockOrderGroupMapper },
+        { provide: OrderImportService, useValue: mockOrderImportService },
         {
           provide: AmazonExpensesValidator,
-          useValue: {
-            validate: vi.fn(),
-          },
+          useValue: mockAmazonExpensesValidator,
         },
         {
           provide: AmazonExpenseMapper,
-          useValue: {
-            mapRows: vi.fn().mockReturnValue([]),
-          },
+          useValue: mockAmazonExpenseMapper,
+        },
+        { provide: ExpenseGroupMapper, useValue: mockExpenseGroupMapper },
+        { provide: ExpenseImportService, useValue: mockExpenseImportService },
+        {
+          provide: FlipkartExpensesValidator,
+          useValue: mockFlipkartExpensesValidator,
         },
         {
-          provide: ExpenseGroupMapper,
-          useValue: {
-            groupRows: vi.fn().mockReturnValue([]),
-          },
-        },
-        {
-          provide: ExpenseImportService,
-          useValue: {
-            importExpenses: vi.fn().mockResolvedValue({
-              importedExpenses: 0,
-              skippedExpenses: 0,
-              unmatchedSkus: [],
-            }),
-          },
+          provide: FlipkartExpenseMapper,
+          useValue: mockFlipkartExpenseMapper,
         },
       ],
     }).compile();
@@ -212,7 +229,7 @@ describe('ReportImportsService', () => {
     const result = await service.create(
       'user-123',
       {
-        marketplace: 'AMAZON',
+        marketplace: Marketplace.AMAZON,
         reportType: 'ORDERS',
       },
       mockFile,
@@ -241,13 +258,7 @@ describe('ReportImportsService', () => {
       data: mockImport,
       headers: ['order-id', 'sku', 'quantity'],
       preview: rows,
-      importResult: {
-        importedOrders: 0,
-        importedItems: 0,
-        skippedOrders: 0,
-        unmatchedSkus: [],
-        duplicateOrders: [],
-      },
+      importResult: mockOrderResult,
     });
   });
 
@@ -273,13 +284,13 @@ describe('ReportImportsService', () => {
 
     mockPrismaService.reportImport.update.mockResolvedValue({
       ...mockImport,
-      marketplace: 'FLIPKART',
+      marketplace: Marketplace.FLIPKART,
     });
 
     await service.create(
       'user-123',
       {
-        marketplace: 'FLIPKART',
+        marketplace: Marketplace.FLIPKART,
         reportType: 'ORDERS',
       },
       mockFile,
@@ -293,12 +304,15 @@ describe('ReportImportsService', () => {
     const excelFile = {
       ...mockFile,
       originalname: 'orders.xlsx',
+      mimetype:
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     } as Express.Multer.File;
 
     const rows = [
       {
         'order-id': 'ORD-001',
         sku: 'SKU-001',
+        quantity: '2',
       },
     ];
 
@@ -307,15 +321,20 @@ describe('ReportImportsService', () => {
     });
 
     mockExcelParser.parseFile.mockReturnValue(rows);
-    mockReportValidator.validateHeaders.mockReturnValue(['order-id', 'sku']);
+
+    mockReportValidator.validateHeaders.mockReturnValue([
+      'order-id',
+      'sku',
+      'quantity',
+    ]);
 
     mockPrismaService.reportImport.update.mockResolvedValue(mockImport);
 
     await service.create(
       'user-123',
       {
-        marketplace: 'AMAZON',
-        reportType: 'OTHER',
+        marketplace: Marketplace.AMAZON,
+        reportType: 'ORDERS',
       },
       excelFile,
     );
@@ -327,6 +346,7 @@ describe('ReportImportsService', () => {
 
     expect(mockExcelParser.parseFile).toHaveBeenCalledWith(excelFile.buffer);
     expect(mockCsvParser.parseFile).not.toHaveBeenCalled();
+    expect(mockAmazonOrdersValidator.validate).toHaveBeenCalled();
   });
 
   it('should mark the report as FAILED when parsing fails', async () => {
@@ -344,7 +364,7 @@ describe('ReportImportsService', () => {
       service.create(
         'user-123',
         {
-          marketplace: 'AMAZON',
+          marketplace: Marketplace.AMAZON,
           reportType: 'ORDERS',
         },
         mockFile,
@@ -361,7 +381,6 @@ describe('ReportImportsService', () => {
       }),
     );
 
-    // Failed uploads are retained for now.
     expect(mockFileStorage.delete).not.toHaveBeenCalled();
   });
 
@@ -371,7 +390,6 @@ describe('ReportImportsService', () => {
     });
 
     mockCsvParser.parseFile.mockReturnValue([{ sku: 'SKU-001' }]);
-
     mockReportValidator.validateHeaders.mockReturnValue(['sku']);
 
     mockAmazonOrdersValidator.validate.mockImplementation(() => {
@@ -384,7 +402,7 @@ describe('ReportImportsService', () => {
       service.create(
         'user-123',
         {
-          marketplace: 'AMAZON',
+          marketplace: Marketplace.AMAZON,
           reportType: 'ORDERS',
         },
         mockFile,
@@ -409,7 +427,7 @@ describe('ReportImportsService', () => {
       service.create(
         'user-123',
         {
-          marketplace: 'AMAZON',
+          marketplace: Marketplace.AMAZON,
           reportType: 'ORDERS',
         },
         mockFile,
@@ -433,6 +451,7 @@ describe('ReportImportsService', () => {
       storageKey,
       status: 'COMPLETED',
       totalRows: 1,
+      fileName: 'orders.csv',
     });
 
     mockCsvParser.parseFile.mockReturnValue(rows);
