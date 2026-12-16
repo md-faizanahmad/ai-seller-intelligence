@@ -8,6 +8,9 @@ import { ReportValidator } from './validators/report.validator.js';
 import { AmazonOrdersValidator } from './validators/amazon-orders.validator.js';
 import { FlipkartOrdersValidator } from './validators/flipkart-orders.validator.js';
 import { FileStorageService } from './storage/file-storage.service.js';
+import { NormalizedOrderMapper } from './mappers/normalized-order.mapper.js';
+import { AmazonMapper } from './mappers/amazon.mapper.js';
+import { FlipkartMapper } from './mappers/flipkart.mapper.js';
 
 @Module({
   controllers: [ReportImportsController],
@@ -19,6 +22,9 @@ import { FileStorageService } from './storage/file-storage.service.js';
     AmazonOrdersValidator,
     FlipkartOrdersValidator,
     FileStorageService,
+    NormalizedOrderMapper,
+    AmazonMapper,
+    FlipkartMapper,
   ],
   exports: [ReportImportsService],
 })
