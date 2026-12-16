@@ -34,37 +34,44 @@ import { MeeshoExpensesValidator } from './validators/meesho-expenses.validator.
 import { MeeshoExpenseMapper } from './mappers/meesho-expense.mapper.js';
 
 @Module({
-  imports: [PrismaModule],
   controllers: [ReportImportsController],
   providers: [
     ReportImportsService,
-    CsvParser,
-    ExcelParser,
-    FileStorageService,
 
-    ReportValidator,
-    AmazonOrdersValidator,
-    FlipkartOrdersValidator,
-    AmazonExpensesValidator,
-
-    NormalizedOrderMapper,
-    AmazonMapper,
-    FlipkartMapper,
-    OrderGroupMapper,
+    // Import services
     OrderImportService,
-
-    NormalizedExpenseMapper,
-    AmazonExpenseMapper,
-    ExpenseGroupMapper,
     ExpenseImportService,
 
-    FlipkartExpensesValidator,
-    FlipkartExpenseMapper,
-    MeeshoOrdersValidator,
-    MeeshoMapper,
+    // Parsers
+    CsvParser,
+    ExcelParser,
 
+    // Order validators
+    AmazonOrdersValidator,
+    FlipkartOrdersValidator,
+    MeeshoOrdersValidator,
+
+    // Expense validators
+    AmazonExpensesValidator,
+    FlipkartExpensesValidator,
     MeeshoExpensesValidator,
+
+    // Order mappers
+    AmazonMapper,
+    FlipkartMapper,
+    MeeshoMapper,
+    NormalizedOrderMapper,
+    OrderGroupMapper,
+
+    // Expense mappers
+    AmazonExpenseMapper,
+    FlipkartExpenseMapper,
     MeeshoExpenseMapper,
+    NormalizedExpenseMapper,
+    ExpenseGroupMapper,
+
+    // Storage
+    FileStorageService,
   ],
   exports: [ReportImportsService],
 })
