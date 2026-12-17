@@ -162,4 +162,25 @@ export class AnalyticsService {
       orders: values.orders,
     }));
   }
+
+  async getOrderStatus(userId: string) {
+    const statuses = await this.prisma.order.groupBy({
+      by: ['orderStatus'],
+      where: { userId },
+      _count: {
+        _all: true,
+      },
+    });
+
+    return {
+      totalOrders: statuses.reduce(
+        (total, item) => total + item._count._all,
+        0,
+      ),
+      breakdown: statuses.map((item) => ({
+        status: item.orderStatus,
+        count: item._count._all,
+      })),
+    };
+  }
 }
