@@ -1,12 +1,25 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { OrderStatus, Prisma } from '@prisma/client';
+import { OrderStatus } from '@prisma/client';
+import type { AnalyticsQueryDto } from './dto/analytics-query.dto.js';
+import { getAnalyticsDateRange } from './utils/analytics-date-range.util.js';
 
 @Injectable()
 export class AnalyticsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async getOverview(userId: string) {
+  async getOverview(
+    userId: string,
+    period: AnalyticsQueryDto['period'] = '30d',
+  ) {
+    const { startDate, endDate } = getAnalyticsDateRange(period);
+
+    const orderDateFilter =
+      startDate && endDate ? { gte: startDate, lte: endDate } : undefined;
+
+    const expenseDateFilter =
+      startDate && endDate ? { gte: startDate, lte: endDate } : undefined;
+
     const [
       totalOrders,
       deliveredOrders,
@@ -18,19 +31,34 @@ export class AnalyticsService {
       expenses,
     ] = await Promise.all([
       this.prisma.order.count({
-        where: { userId },
+        where: {
+          userId,
+          ...(orderDateFilter && { orderDate: orderDateFilter }),
+        },
       }),
 
       this.prisma.order.count({
-        where: { userId, orderStatus: OrderStatus.DELIVERED },
+        where: {
+          userId,
+          orderStatus: OrderStatus.DELIVERED,
+          ...(orderDateFilter && { orderDate: orderDateFilter }),
+        },
       }),
 
       this.prisma.order.count({
-        where: { userId, orderStatus: OrderStatus.CANCELLED },
+        where: {
+          userId,
+          orderStatus: OrderStatus.CANCELLED,
+          ...(orderDateFilter && { orderDate: orderDateFilter }),
+        },
       }),
 
       this.prisma.order.count({
-        where: { userId, orderStatus: OrderStatus.RETURNED },
+        where: {
+          userId,
+          orderStatus: OrderStatus.RETURNED,
+          ...(orderDateFilter && { orderDate: orderDateFilter }),
+        },
       }),
 
       this.prisma.order.count({
@@ -39,12 +67,19 @@ export class AnalyticsService {
           orderStatus: {
             in: [OrderStatus.RTO, OrderStatus.RTO_INITIATED],
           },
+          ...(orderDateFilter && { orderDate: orderDateFilter }),
         },
       }),
 
       this.prisma.order.aggregate({
-        where: { userId, orderStatus: OrderStatus.DELIVERED },
-        _sum: { totalAmount: true },
+        where: {
+          userId,
+          orderStatus: OrderStatus.DELIVERED,
+          ...(orderDateFilter && { orderDate: orderDateFilter }),
+        },
+        _sum: {
+          totalAmount: true,
+        },
       }),
 
       this.prisma.orderItem.findMany({
@@ -52,6 +87,7 @@ export class AnalyticsService {
           order: {
             userId,
             orderStatus: OrderStatus.DELIVERED,
+            ...(orderDateFilter && { orderDate: orderDateFilter }),
           },
         },
         select: {
@@ -71,10 +107,17 @@ export class AnalyticsService {
       this.prisma.expense.aggregate({
         where: {
           sku: {
-            product: { userId },
+            product: {
+              userId,
+            },
           },
+          ...(expenseDateFilter && {
+            expenseDate: expenseDateFilter,
+          }),
         },
-        _sum: { amount: true },
+        _sum: {
+          amount: true,
+        },
       }),
     ]);
 
@@ -246,6 +289,7 @@ export class AnalyticsService {
 
     for (const item of items) {
       const product = item.marketplaceListing.sku.product;
+
       const current = products.get(product.id) ?? {
         productId: product.id,
         productName: product.name,
