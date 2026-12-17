@@ -1,41 +1,45 @@
-import { Test, TestingModule } from '@nestjs/testing';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { OrderStatus, Marketplace, ExpenseType } from '@prisma/client';
 import { AnalyticsService } from './analytics.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 describe('AnalyticsService', () => {
-  let service: AnalyticsService;
-
   const prismaMock = {
     order: {
-      count: jest.fn(),
-      aggregate: jest.fn(),
-      findMany: jest.fn(),
-      groupBy: jest.fn(),
+      count: vi.fn(),
+      aggregate: vi.fn(),
+      findMany: vi.fn(),
+      groupBy: vi.fn(),
     },
     orderItem: {
-      findMany: jest.fn(),
+      findMany: vi.fn(),
     },
     expense: {
-      aggregate: jest.fn(),
-      findMany: jest.fn(),
+      aggregate: vi.fn(),
+      findMany: vi.fn(),
     },
   };
 
-  beforeEach(async () => {
-    jest.clearAllMocks();
+  const createService = () =>
+    new AnalyticsService(prismaMock as unknown as PrismaService);
 
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        AnalyticsService,
-        {
-          provide: PrismaService,
-          useValue: prismaMock,
+  let service: AnalyticsService;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+
+    prismaMock.orderItem.findMany.mockResolvedValue([
+      {
+        quantity: 5,
+        marketplaceListing: {
+          sku: {
+            costPrice: 100,
+          },
         },
-      ],
-    }).compile();
+      },
+    ]);
 
-    service = module.get<AnalyticsService>(AnalyticsService);
+    service = createService();
   });
 
   it('should be defined', () => {
@@ -57,14 +61,10 @@ describe('AnalyticsService', () => {
 
       prismaMock.order.findMany.mockResolvedValue([
         {
-          items: [
-            {
-              quantity: 5,
-              marketplaceListing: {
-                sku: { costPrice: 100 },
-              },
-            },
-          ],
+          quantity: 5,
+          marketplaceListing: {
+            sku: { costPrice: 100 },
+          },
         },
       ]);
 
