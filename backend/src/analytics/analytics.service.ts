@@ -119,4 +119,47 @@ export class AnalyticsService {
       },
     };
   }
+
+  async getSalesTrends(userId: string) {
+    const endDate = new Date();
+    const startDate = new Date(endDate);
+    startDate.setDate(startDate.getDate() - 29);
+    startDate.setHours(0, 0, 0, 0);
+
+    const orders = await this.prisma.order.findMany({
+      where: {
+        userId,
+        orderStatus: OrderStatus.DELIVERED,
+        orderDate: {
+          gte: startDate,
+          lte: endDate,
+        },
+      },
+      select: {
+        orderDate: true,
+        totalAmount: true,
+      },
+      orderBy: {
+        orderDate: 'asc',
+      },
+    });
+
+    const trends = new Map<string, { revenue: number; orders: number }>();
+
+    for (const order of orders) {
+      const date = order.orderDate.toISOString().slice(0, 10);
+      const current = trends.get(date) ?? { revenue: 0, orders: 0 };
+
+      current.revenue += Number(order.totalAmount);
+      current.orders += 1;
+
+      trends.set(date, current);
+    }
+
+    return Array.from(trends, ([date, values]) => ({
+      date,
+      revenue: Number(values.revenue.toFixed(2)),
+      orders: values.orders,
+    }));
+  }
 }
