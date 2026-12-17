@@ -193,25 +193,30 @@ export class AnalyticsService {
     return orders;
   }
 
-  async getOrderStatus(userId: string) {
-    const statuses = await this.prisma.order.groupBy({
+  async getOrderStatus(
+    userId: string,
+    period: AnalyticsQueryDto['period'] = '30d',
+  ) {
+    const { startDate, endDate } = getAnalyticsDateRange(period);
+
+    const orderStatus = await this.prisma.order.groupBy({
       by: ['orderStatus'],
-      where: { userId },
+      where: {
+        userId,
+        ...(startDate &&
+          endDate && {
+            orderDate: {
+              gte: startDate,
+              lte: endDate,
+            },
+          }),
+      },
       _count: {
         _all: true,
       },
     });
 
-    return {
-      totalOrders: statuses.reduce(
-        (total, item) => total + item._count._all,
-        0,
-      ),
-      breakdown: statuses.map((item) => ({
-        status: item.orderStatus,
-        count: item._count._all,
-      })),
-    };
+    return orderStatus;
   }
 
   async getMarketplacePerformance(userId: string) {
