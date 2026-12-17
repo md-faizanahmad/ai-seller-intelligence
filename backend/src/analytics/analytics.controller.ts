@@ -11,4 +11,9 @@ export class AnalyticsController {
   getOverview(@Request() req: { user: { userId: string } }) {
     return this.analyticsService.getOverview(req.user.userId);
   }
+
+  @Get('sales-trends')
+  getSalesTrends(@Request() req: { user: { userId: string } }) {
+    return this.analyticsService.getSalesTrends(req.user.userId);
+  }
 }
