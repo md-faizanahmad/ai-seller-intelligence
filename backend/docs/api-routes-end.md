@@ -60,9 +60,56 @@
 | PATCH  | `/inventory/:id`       | Edit           | Authenticated | Update stock quantity or low-stock threshold   |
 | DELETE | `/inventory/:id`       | Delete         | Authenticated | Delete an inventory record                     |
 
+## 7. Analytics Module
+
+| Method | Endpoint                             | Action                       | Role                 | Description                                                                                |
+| ------ | ------------------------------------ | ---------------------------- | -------------------- | ------------------------------------------------------------------------------------------ |
+| GET    | `/analytics/overview`                | View Overview                | Authenticated Seller | Get dashboard KPIs: sales, orders, units sold, order statuses, expenses and profitability. |
+| GET    | `/analytics/sales-trends`            | View Sales Trends            | Authenticated Seller | Get delivered order records and revenue within the selected period.                        |
+| GET    | `/analytics/order-status`            | View Order Status            | Authenticated Seller | Get order counts grouped by status.                                                        |
+| GET    | `/analytics/marketplace-performance` | View Marketplace Performance | Authenticated Seller | Get delivered order counts and revenue grouped by marketplace.                             |
+| GET    | `/analytics/top-products`            | View Top Products            | Authenticated Seller | Get top-performing products ranked by revenue.                                             |
+| GET    | `/analytics/expenses`                | View Expense Analytics       | Authenticated Seller | Get expense totals and record counts grouped by expense type.                              |
+| GET    | `/analytics/profit-trends`           | View Profit Trends           | Authenticated Seller | Get daily revenue, product cost, expenses and net profit trends.                           |
+
+### Query Parameters
+
+All analytics endpoints support the `period` query parameter.
+
+| Value   | Description            |
+| ------- | ---------------------- |
+| `today` | Current day            |
+| `7d`    | Last 7 days            |
+| `30d`   | Last 30 days (default) |
+| `month` | Current month          |
+| `year`  | Current year           |
+| `all`   | All available records  |
+
+**Example:**
+
+```http
+GET /analytics/overview?period=30d
+```
+
+### Analytics Notes
+
+- All endpoints require JWT authentication.
+- Analytics are scoped to the authenticated seller.
+- Revenue is currently calculated from delivered orders.
+- Product cost uses the SKU's current cost price.
+- Profit trends include revenue, product cost, expenses and net profit.
+- Analytics are calculated from imported and manually managed business data.
+- Analytics endpoints are read-only; they do not create or modify business records.
+
+**Important:**
+
+- Sales trends currently return individual delivered order records, not aggregated daily totals.
+- Order status, marketplace performance and expense analytics currently return grouped Prisma results.
+- Response shapes may be refined when the API response contract is finalized.
+
 ---
 
-### Report Imports
+### 8. Report Imports
 
 | Module         | Method | Endpoint                      | Action         | Role                 | Description                                      |
 | -------------- | ------ | ----------------------------- | -------------- | -------------------- | ------------------------------------------------ |
