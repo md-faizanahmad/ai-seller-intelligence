@@ -31,4 +31,9 @@ export class AnalyticsController {
   getTopProducts(@Request() req: { user: { userId: string } }) {
     return this.analyticsService.getTopProducts(req.user.userId);
   }
+
+  @Get('expenses')
+  getExpenseAnalytics(@Request() req: { user: { userId: string } }) {
+    return this.analyticsService.getExpenseAnalytics(req.user.userId);
+  }
 }
