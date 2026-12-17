@@ -21,4 +21,9 @@ export class AnalyticsController {
   getOrderStatus(@Request() req: { user: { userId: string } }) {
     return this.analyticsService.getOrderStatus(req.user.userId);
   }
+
+  @Get('marketplace-performance')
+  getMarketplacePerformance(@Request() req: { user: { userId: string } }) {
+    return this.analyticsService.getMarketplacePerformance(req.user.userId);
+  }
 }
