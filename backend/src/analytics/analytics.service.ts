@@ -249,12 +249,24 @@ export class AnalyticsService {
     return marketplacePerformance;
   }
 
-  async getTopProducts(userId: string) {
-    const items = await this.prisma.orderItem.findMany({
+  async getTopProducts(
+    userId: string,
+    period: AnalyticsQueryDto['period'] = '30d',
+  ) {
+    const { startDate, endDate } = getAnalyticsDateRange(period);
+
+    const orderItems = await this.prisma.orderItem.findMany({
       where: {
         order: {
           userId,
           orderStatus: OrderStatus.DELIVERED,
+          ...(startDate &&
+            endDate && {
+              orderDate: {
+                gte: startDate,
+                lte: endDate,
+              },
+            }),
         },
       },
       select: {
@@ -287,31 +299,29 @@ export class AnalyticsService {
       }
     >();
 
-    for (const item of items) {
+    for (const item of orderItems) {
       const product = item.marketplaceListing.sku.product;
+      const existing = products.get(product.id);
 
-      const current = products.get(product.id) ?? {
-        productId: product.id,
-        productName: product.name,
-        unitsSold: 0,
-        revenue: 0,
-      };
+      const revenue = Number(item.unitPrice) * item.quantity;
 
-      current.unitsSold += item.quantity;
-      current.revenue += item.quantity * Number(item.unitPrice);
-
-      products.set(product.id, current);
+      if (existing) {
+        existing.unitsSold += item.quantity;
+        existing.revenue += revenue;
+      } else {
+        products.set(product.id, {
+          productId: product.id,
+          productName: product.name,
+          unitsSold: item.quantity,
+          revenue,
+        });
+      }
     }
 
     return Array.from(products.values())
       .sort((a, b) => b.revenue - a.revenue)
-      .slice(0, 10)
-      .map((product) => ({
-        ...product,
-        revenue: Number(product.revenue.toFixed(2)),
-      }));
+      .slice(0, 10);
   }
-
   async getExpenseAnalytics(userId: string) {
     const expenses = await this.prisma.expense.findMany({
       where: {
