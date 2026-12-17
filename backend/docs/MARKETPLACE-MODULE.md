@@ -1,335 +1,223 @@
-# Marketplace Module
+# AI Seller Intelligence Platform — Frontend Development
 
-## 1. Overview
+We are continuing the development of the **AI Seller Intelligence Platform** in this existing ChatGPT Project.
 
-The Marketplace Module manages marketplace-specific product listings for sellers using:
+The backend development is substantially completed. We are now moving to frontend development.
 
-- Amazon
-- Flipkart
-- Meesho
+## 1. Project Overview
 
-It connects internal products and SKUs to their corresponding marketplace listings.
+**GitHub:** https://github.com/md-faizanahmad/ai-seller-intelligence
 
-The module provides listing management independently of marketplace APIs. Sellers can initially create and manage listings manually.
-
-## 2. Objectives
-
-- Manage listings across multiple marketplaces.
-- Connect marketplace listings to internal SKUs.
-- Store marketplace-specific seller SKU identifiers.
-- Track listing prices and statuses.
-- Support listing creation, retrieval, updates, and deletion.
-- Enforce seller-level data isolation.
-- Provide a foundation for future marketplace report imports and integrations.
-
-## 3. Supported Marketplaces
-
-| Marketplace | Enum Value |
-| ----------- | ---------- |
-| Amazon      | `AMAZON`   |
-| Flipkart    | `FLIPKART` |
-| Meesho      | `MEESHO`   |
-
-These values are defined in the Prisma `Marketplace` enum.
-
-## 4. Database Architecture
-
-### MarketplaceListing Model
-
-The existing Prisma model:
-
-```prisma
-model MarketplaceListing {
-  id                   String        @id @default(uuid()) @db.Uuid
-  skuId                String        @db.Uuid
-  marketplace          Marketplace
-  sellerSku            String
-  externalListingId    String?
-  marketplaceProductId String?
-  sellingPrice         Decimal       @db.Decimal(12, 2)
-  status               ListingStatus @default(ACTIVE)
-  createdAt            DateTime      @default(now())
-  updatedAt            DateTime      @updatedAt
-
-  sku                  SKU           @relation(fields: [skuId], references: [id], onDelete: Cascade)
-  orderItems           OrderItem[]
-
-  @@unique([skuId, marketplace])
-  @@index([marketplace, sellerSku])
-  @@index([externalListingId])
-}
-```
-
-### Field Description
-
-| Field                  | Description                              |
-| ---------------------- | ---------------------------------------- |
-| `id`                   | Unique listing identifier                |
-| `skuId`                | Internal SKU reference                   |
-| `marketplace`          | Amazon, Flipkart, or Meesho              |
-| `sellerSku`            | Seller SKU identifier on the marketplace |
-| `externalListingId`    | Marketplace-specific listing identifier  |
-| `marketplaceProductId` | Marketplace product identifier           |
-| `sellingPrice`         | Current marketplace selling price        |
-| `status`               | Listing status                           |
-| `createdAt`            | Creation timestamp                       |
-| `updatedAt`            | Last update timestamp                    |
-
-### Listing Status
-
-```prisma
-enum ListingStatus {
-  ACTIVE
-  INACTIVE
-  DRAFT
-}
-```
-
-## 5. Database Relationships
+Monorepo structure:
 
 ```text
-User
- └── Product
-      └── SKU
-           ├── MarketplaceListing
-           │    └── OrderItem
-           │
-           └── Expense
+ai-seller-intelligence/
+├── frontend/
+├── backend/
+├── .gitignore
+├── AGENTS.md
+└── README.md
 ```
 
-Relationship rules:
-
-- One user can own multiple products.
-- One product can contain multiple SKUs.
-- One SKU can have multiple marketplace listings.
-- Each SKU can have at most one listing per marketplace under the current unique constraint.
-- One marketplace listing can be referenced by multiple order items.
-
-## 6. Module Folder Structure
-
-```text
-src/marketplaces/
-├── dto/
-│   ├── create-listing.dto.ts
-│   └── update-listing.dto.ts
-├── marketplaces.controller.ts
-├── marketplaces.service.ts
-└── marketplaces.module.ts
-```
-
-## 7. API Endpoints
-
-All endpoints require JWT authentication.
-
-Base URL:
-
-```text
-/api/marketplaces
-```
-
-The global API prefix must be configured separately if this prefix is adopted. Without a global prefix, the routes below use `/marketplaces`.
-
-| Method | Endpoint                     | Description                   |
-| ------ | ---------------------------- | ----------------------------- |
-| POST   | `/marketplaces/listings`     | Create marketplace listing    |
-| GET    | `/marketplaces/listings`     | Retrieve seller listings      |
-| GET    | `/marketplaces/listings/:id` | Retrieve listing details      |
-| PATCH  | `/marketplaces/listings/:id` | Update listing                |
-| DELETE | `/marketplaces/listings/:id` | Delete listing when permitted |
-
-### POST /marketplaces/listings
-
-Create a marketplace listing.
-
-Request:
-
-```json
-{
-  "skuId": "SKU_UUID",
-  "marketplace": "AMAZON",
-  "sellerSku": "HEADPHONE-BLK-AMZ",
-  "externalListingId": "AMZ-LISTING-001",
-  "marketplaceProductId": "B0EXAMPLE",
-  "sellingPrice": 1299.0
-}
-```
-
-The listing status defaults to `ACTIVE` when omitted.
-
-### GET /marketplaces/listings
-
-Retrieve listings belonging to the authenticated seller.
-
-Future query parameters:
-
-- `marketplace`
-- `status`
-- `skuId`
-- `page`
-- `limit`
-- `search`
-
-### GET /marketplaces/listings/:id
-
-Retrieve one listing after verifying seller ownership.
-
-### PATCH /marketplaces/listings/:id
-
-Update supported listing fields.
-
-Example:
-
-```json
-{
-  "sellerSku": "HEADPHONE-BLK-AMZ-UPDATED",
-  "sellingPrice": 1399.0,
-  "status": "ACTIVE"
-}
-```
-
-### DELETE /marketplaces/listings/:id
-
-Delete a listing only when its existing order references permit deletion.
-
-Prefer changing its status to `INACTIVE` when historical order records depend on it.
-
-## 8. DTO Validation
-
-### CreateListingDto
-
-Required:
-
-- `skuId`: Valid UUID.
-- `marketplace`: Valid Marketplace enum.
-- `sellerSku`: Non-empty string.
-- `sellingPrice`: Positive monetary value.
-
-Optional:
-
-- `externalListingId`
-- `marketplaceProductId`
-- `status`
-
-### UpdateListingDto
-
-All supported update fields are optional.
-
-Validation must preserve the original DTO constraints.
-
-## 9. Business Logic
-
-### Listing Creation
-
-1. Receive authenticated seller ID.
-2. Validate the request DTO.
-3. Verify that the referenced SKU exists.
-4. Verify that the SKU belongs to the authenticated seller through its parent product.
-5. Check whether the SKU already has a listing on the selected marketplace.
-6. Create the listing.
-7. Return the created listing.
-
-### Listing Retrieval
-
-All listing queries must be scoped through:
-
-```text
-MarketplaceListing
-  → SKU
-    → Product
-      → userId
-```
-
-A seller must never retrieve another seller's listings.
-
-### Listing Updates
-
-1. Find the listing using its ID and seller ownership.
-2. Validate the update request.
-3. Update only permitted fields.
-4. Return the updated listing.
-
-### Listing Deletion
-
-Before deleting a listing, account for its related historical order items.
-
-Do not delete historical listing records if doing so would break order references.
-
-## 10. Security Requirements
-
-- JWT authentication on every listing endpoint.
-- Derive seller ID from the validated JWT payload.
-- Never accept `userId` from request bodies.
-- Verify SKU ownership before creating a listing.
-- Verify listing ownership before retrieving or modifying it.
-- Validate UUIDs and enum values.
-- Never expose credentials or private marketplace tokens.
-- Use database constraints to enforce uniqueness.
-
-## 11. Error Handling
-
-| Scenario                             | HTTP Status |
-| ------------------------------------ | ----------: |
-| Listing created                      |         201 |
-| Listing retrieved                    |         200 |
-| Listing updated                      |         200 |
-| Listing not found                    |         404 |
-| SKU not found or not owned by seller |         404 |
-| Duplicate SKU-marketplace listing    |         409 |
-| Invalid request data                 |         400 |
-| Missing or invalid JWT               |         401 |
-| Related order items prevent deletion |         409 |
-
-## 12. Financial Data Rules
-
-- Use PostgreSQL `Decimal(12,2)` for selling prices.
-- Convert validated input to Prisma `Decimal`.
-- Avoid JavaScript floating-point arithmetic for financial calculations.
-- Store selling prices independently for each marketplace listing.
-- Never overwrite the internal SKU cost price with marketplace selling prices.
-
-## 13. Future Enhancements
-
-Not included in the initial implementation:
-
-- Amazon SP-API integration.
-- Flipkart Seller API integration.
-- Meesho integrations where supported.
-- Automated listing synchronization.
-- Marketplace-specific fee structures.
-- Listing performance analytics.
-- Bulk listing import.
-- Marketplace report normalization.
-
-These features will be implemented independently without coupling the initial CRUD functionality to external marketplace APIs.
-
-## 14. Implementation Sequence
-
-| Step | Task                                    | Status  |
-| ---- | --------------------------------------- | ------- |
-| 1    | Create Marketplace Module documentation | Planned |
-| 2    | Create CreateListingDto                 | Pending |
-| 3    | Create UpdateListingDto                 | Pending |
-| 4    | Implement MarketplacesService           | Pending |
-| 5    | Implement listing creation              | Pending |
-| 6    | Implement listing retrieval             | Pending |
-| 7    | Implement listing updates               | Pending |
-| 8    | Implement listing deletion safeguards   | Pending |
-| 9    | Implement MarketplacesController        | Pending |
-| 10   | Implement MarketplacesModule            | Pending |
-| 11   | Register module in AppModule            | Pending |
-| 12   | Test APIs using Postman                 | Pending |
-
-## 15. Git Convention
-
-Commit every changed file separately.
-
-Example:
-
-```bash
-git add backend/docs/MARKETPLACE-MODULE.md
-git commit -m "docs(backend): document marketplace module architecture"
-```
-
----
-
-**Module objective:** Establish a reliable relationship between internal seller SKUs and marketplace-specific listings, providing the foundation for accurate multi-marketplace sales, fee, and profitability analysis.
+## 2. Technology Stack
+
+**Frontend**
+
+- Next.js (App Router)
+- React
+- TypeScript
+- Tailwind CSS
+- shadcn/ui
+- TanStack Query
+- Zustand
+- Recharts
+
+**Backend**
+
+- NestJS
+- TypeScript
+- PostgreSQL
+- Prisma 7
+- JWT Authentication
+- class-validator
+- Vitest
+
+## 3. Backend Implementation Status
+
+The following backend modules and functionality have been implemented:
+
+| Module         | Implemented functionality                                                                                         |
+| -------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Authentication | Registration, login, JWT authentication, user profile                                                             |
+| Products       | Product CRUD and SKU management                                                                                   |
+| Marketplaces   | Amazon, Flipkart and Meesho listing CRUD                                                                          |
+| Orders         | Order CRUD, filtering, pagination and seller ownership                                                            |
+| Expenses       | Expense CRUD and seller ownership                                                                                 |
+| Inventory      | Inventory management and low-stock tracking                                                                       |
+| Report Imports | CSV/Excel parsing, validation, mapping and importing                                                              |
+| Analytics      | Dashboard overview, sales trends, order status, marketplace performance, top products, expenses and profit trends |
+
+### Report Import Support
+
+- Amazon order and expense reports
+- Flipkart order and expense reports
+- Meesho order and expense reports
+- CSV and Excel file processing
+- Validation and error handling
+- Local file storage
+
+### Analytics API
+
+All analytics endpoints are JWT protected and seller scoped.
+
+| Method | Endpoint                             |
+| ------ | ------------------------------------ |
+| GET    | `/analytics/overview`                |
+| GET    | `/analytics/sales-trends`            |
+| GET    | `/analytics/order-status`            |
+| GET    | `/analytics/marketplace-performance` |
+| GET    | `/analytics/top-products`            |
+| GET    | `/analytics/expenses`                |
+| GET    | `/analytics/profit-trends`           |
+
+Supported periods: `today`, `7d`, `30d`, `month`, `year`, `all`.
+
+### Backend Quality
+
+- Modular NestJS architecture.
+- Prisma database integration.
+- DTO validation.
+- Seller-level data isolation.
+- Centralized error handling.
+- Vitest test coverage.
+- Analytics services separated into maintainable specialized services.
+- TypeScript compilation and analytics tests have passed.
+
+**Important business constraint:** The platform initially works with seller-uploaded CSV/Excel reports. Do not assume direct marketplace API integrations or marketplace account connections exist.
+
+## 4. Frontend Development Goals
+
+Build a professional, modern, responsive SaaS application for marketplace sellers.
+
+The frontend should provide a complete experience for managing products, listings, orders, expenses, inventory, report imports and business analytics.
+
+### Main Application Areas
+
+1. Authentication
+   - Login
+   - Registration
+   - Protected routes
+   - Session handling
+
+2. Dashboard
+   - Total revenue
+   - Total orders
+   - Units sold
+   - Delivered, cancelled, returned and RTO orders
+   - Total expenses
+   - Net profit
+   - Profit margin
+   - Revenue and profit charts
+   - Marketplace performance
+   - Top products
+
+3. Products
+   - Product listing
+   - Product creation and editing
+   - SKU management
+
+4. Marketplace Listings
+   - Amazon, Flipkart and Meesho listings
+   - Listing creation and editing
+   - Listing status management
+
+5. Orders
+   - Order listing
+   - Search, filters and pagination
+   - Order details
+
+6. Expenses
+   - Expense listing
+   - Expense creation and editing
+   - Expense categories
+
+7. Inventory
+   - Inventory overview
+   - Stock quantity management
+   - Low-stock indicators
+
+8. Report Imports
+   - CSV/Excel upload
+   - Marketplace and report type selection
+   - Import status
+   - Processing results and errors
+
+## 5. Frontend Engineering Requirements
+
+- Use the existing frontend architecture wherever possible.
+- Build reusable, maintainable and strongly typed components.
+- Follow Next.js App Router conventions.
+- Use TanStack Query for API requests and server-state management.
+- Use Zustand only when global client-side state is necessary.
+- Use Recharts for analytics visualizations.
+- Use shadcn/ui components where appropriate.
+- Implement responsive, mobile-first layouts.
+- Include loading, error, empty and success states.
+- Implement proper form validation.
+- Handle JWT authentication securely.
+- Follow accessibility and performance best practices.
+- Use real backend API responses, not hardcoded mock data.
+- Never invent API fields or response structures. Inspect the backend implementation and API contracts before integration.
+
+## 6. Future Scope
+
+Keep future backend enhancements limited for now. Potential additions later:
+
+- Automated marketplace API integrations.
+- Advanced analytics and reporting.
+- Additional export options.
+
+Do not start these features during the current frontend phase.
+
+## 7. Working Rules
+
+Follow these rules throughout development:
+
+1. First inspect the existing `frontend/` directory and understand its architecture.
+2. Do not assume existing file contents. Inspect relevant files before modifying them.
+3. Work incrementally, one file or clearly defined task at a time.
+4. When I say **NEXT**, provide only the next implementation step.
+5. Give the exact file path and complete code or precise modifications.
+6. Briefly explain where the code belongs.
+7. Avoid unnecessary refactoring and repeated reviews.
+8. Do not repeat completed work.
+9. Use npm.
+10. Use Vitest, not Jest.
+11. After each changed file, provide its exact Git commands:
+    ```bash
+    git add <specific-file>
+    git commit -m "type(scope): description"
+    ```
+12. Never use `git add .` or `git add -A`.
+13. Never claim tests or commands passed unless I confirm.
+14. Keep explanations concise and practical.
+
+## 8. First Task
+
+Start by inspecting the existing `frontend/` directory.
+
+Identify:
+
+- Next.js version and configuration.
+- Existing folder structure.
+- Existing routes and layouts.
+- Installed dependencies.
+- Existing UI components and styling.
+- API integration setup.
+- Authentication implementation, if present.
+
+Then recommend the immediate next implementation step.
+
+**Do not create a new frontend project or start writing dashboard components before inspecting the existing implementation.**
+
+We are continuing the existing application, not starting from scratch.
