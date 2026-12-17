@@ -15,29 +15,49 @@ export class AnalyticsController {
   ) {
     return this.analyticsService.getOverview(req.user.userId, query.period);
   }
-
   @Get('sales-trends')
-  getSalesTrends(@Request() req: { user: { userId: string } }) {
-    return this.analyticsService.getSalesTrends(req.user.userId);
+  getSalesTrends(
+    @Request() req: { user: { userId: string } },
+    @Query() query: AnalyticsQueryDto,
+  ) {
+    return this.analyticsService.getSalesTrends(req.user.userId, query.period);
   }
 
   @Get('order-status')
-  getOrderStatus(@Request() req: { user: { userId: string } }) {
-    return this.analyticsService.getOrderStatus(req.user.userId);
+  getOrderStatus(
+    @Request() req: { user: { userId: string } },
+    @Query() query: AnalyticsQueryDto,
+  ) {
+    return this.analyticsService.getOrderStatus(req.user.userId, query.period);
   }
 
   @Get('marketplace-performance')
-  getMarketplacePerformance(@Request() req: { user: { userId: string } }) {
-    return this.analyticsService.getMarketplacePerformance(req.user.userId);
+  getMarketplacePerformance(
+    @Request() req: { user: { userId: string } },
+    @Query() query: AnalyticsQueryDto,
+  ) {
+    return this.analyticsService.getMarketplacePerformance(
+      req.user.userId,
+      query.period,
+    );
   }
 
   @Get('top-products')
-  getTopProducts(@Request() req: { user: { userId: string } }) {
-    return this.analyticsService.getTopProducts(req.user.userId);
+  getTopProducts(
+    @Request() req: { user: { userId: string } },
+    @Query() query: AnalyticsQueryDto,
+  ) {
+    return this.analyticsService.getTopProducts(req.user.userId, query.period);
   }
 
   @Get('expenses')
-  getExpenseAnalytics(@Request() req: { user: { userId: string } }) {
-    return this.analyticsService.getExpenseAnalytics(req.user.userId);
+  getExpenseAnalytics(
+    @Request() req: { user: { userId: string } },
+    @Query() query: AnalyticsQueryDto,
+  ) {
+    return this.analyticsService.getExpenseAnalytics(
+      req.user.userId,
+      query.period,
+    );
   }
 }
