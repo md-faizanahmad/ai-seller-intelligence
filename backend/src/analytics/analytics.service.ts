@@ -205,4 +205,66 @@ export class AnalyticsService {
       revenue: Number(item._sum.totalAmount ?? 0),
     }));
   }
+
+  async getTopProducts(userId: string) {
+    const items = await this.prisma.orderItem.findMany({
+      where: {
+        order: {
+          userId,
+          orderStatus: OrderStatus.DELIVERED,
+        },
+      },
+      select: {
+        quantity: true,
+        unitPrice: true,
+        marketplaceListing: {
+          select: {
+            sku: {
+              select: {
+                product: {
+                  select: {
+                    id: true,
+                    name: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    const products = new Map<
+      string,
+      {
+        productId: string;
+        productName: string;
+        unitsSold: number;
+        revenue: number;
+      }
+    >();
+
+    for (const item of items) {
+      const product = item.marketplaceListing.sku.product;
+      const current = products.get(product.id) ?? {
+        productId: product.id,
+        productName: product.name,
+        unitsSold: 0,
+        revenue: 0,
+      };
+
+      current.unitsSold += item.quantity;
+      current.revenue += item.quantity * Number(item.unitPrice);
+
+      products.set(product.id, current);
+    }
+
+    return Array.from(products.values())
+      .sort((a, b) => b.revenue - a.revenue)
+      .slice(0, 10)
+      .map((product) => ({
+        ...product,
+        revenue: Number(product.revenue.toFixed(2)),
+      }));
+  }
 }
