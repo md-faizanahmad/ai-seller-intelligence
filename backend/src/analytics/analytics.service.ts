@@ -322,37 +322,37 @@ export class AnalyticsService {
       .sort((a, b) => b.revenue - a.revenue)
       .slice(0, 10);
   }
-  async getExpenseAnalytics(userId: string) {
-    const expenses = await this.prisma.expense.findMany({
+
+  async getExpenseAnalytics(
+    userId: string,
+    period: AnalyticsQueryDto['period'] = '30d',
+  ) {
+    const { startDate, endDate } = getAnalyticsDateRange(period);
+
+    const expenses = await this.prisma.expense.groupBy({
+      by: ['type'],
       where: {
         sku: {
           product: {
             userId,
           },
         },
+        ...(startDate &&
+          endDate && {
+            expenseDate: {
+              gte: startDate,
+              lte: endDate,
+            },
+          }),
       },
-      select: {
-        type: true,
+      _sum: {
         amount: true,
+      },
+      _count: {
+        _all: true,
       },
     });
 
-    const breakdown = new Map<string, number>();
-    let totalExpenses = 0;
-
-    for (const expense of expenses) {
-      const amount = Number(expense.amount);
-
-      totalExpenses += amount;
-      breakdown.set(expense.type, (breakdown.get(expense.type) ?? 0) + amount);
-    }
-
-    return {
-      totalExpenses: Number(totalExpenses.toFixed(2)),
-      breakdown: Array.from(breakdown, ([type, amount]) => ({
-        type,
-        amount: Number(amount.toFixed(2)),
-      })),
-    };
+    return expenses;
   }
 }
