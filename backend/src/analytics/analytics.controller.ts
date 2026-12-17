@@ -1,0 +1,14 @@
+import { Controller, Get, Request, UseGuards } from '@nestjs/common';
+import { AnalyticsService } from './analytics.service.js';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
+
+@Controller('analytics')
+@UseGuards(JwtAuthGuard)
+export class AnalyticsController {
+  constructor(private readonly analyticsService: AnalyticsService) {}
+
+  @Get('overview')
+  getOverview(@Request() req: { user: { userId: string } }) {
+    return this.analyticsService.getOverview(req.user.userId);
+  }
+}
