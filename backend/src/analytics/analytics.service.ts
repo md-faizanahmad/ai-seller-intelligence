@@ -183,4 +183,26 @@ export class AnalyticsService {
       })),
     };
   }
+
+  async getMarketplacePerformance(userId: string) {
+    const performance = await this.prisma.order.groupBy({
+      by: ['marketplace'],
+      where: {
+        userId,
+        orderStatus: OrderStatus.DELIVERED,
+      },
+      _count: {
+        _all: true,
+      },
+      _sum: {
+        totalAmount: true,
+      },
+    });
+
+    return performance.map((item) => ({
+      marketplace: item.marketplace,
+      totalOrders: item._count._all,
+      revenue: Number(item._sum.totalAmount ?? 0),
+    }));
+  }
 }
