@@ -60,4 +60,12 @@ export class AnalyticsController {
       query.period,
     );
   }
+
+  @Get('profit-trends')
+  getProfitTrends(
+    @Request() req: { user: { userId: string } },
+    @Query() query: AnalyticsQueryDto,
+  ) {
+    return this.analyticsService.getProfitTrends(req.user.userId, query.period);
+  }
 }
