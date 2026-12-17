@@ -12,6 +12,7 @@ import { OrdersModule } from './orders/orders.module.js';
 import { ExpensesModule } from './expenses/expenses.module.js';
 import { InventoryModule } from './inventory/inventory.module.js';
 import { ReportImportsModule } from './report-imports/report-imports.module.js';
+import { AnalyticsModule } from './analytics/analytics.module.js';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { ReportImportsModule } from './report-imports/report-imports.module.js';
     ExpensesModule,
     InventoryModule,
     ReportImportsModule,
+    AnalyticsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
