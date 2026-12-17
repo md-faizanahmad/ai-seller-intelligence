@@ -26,4 +26,9 @@ export class AnalyticsController {
   getMarketplacePerformance(@Request() req: { user: { userId: string } }) {
     return this.analyticsService.getMarketplacePerformance(req.user.userId);
   }
+
+  @Get('top-products')
+  getTopProducts(@Request() req: { user: { userId: string } }) {
+    return this.analyticsService.getTopProducts(req.user.userId);
+  }
 }
