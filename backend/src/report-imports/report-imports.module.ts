@@ -36,11 +36,13 @@ import { MeeshoExpenseMapper } from './mappers/meesho-expense.mapper.js';
 @Module({
   controllers: [ReportImportsController],
   providers: [
+    PrismaModule,
     ReportImportsService,
 
     // Import services
     OrderImportService,
     ExpenseImportService,
+    ReportValidator,
 
     // Parsers
     CsvParser,
