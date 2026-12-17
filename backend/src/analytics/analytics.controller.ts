@@ -16,4 +16,9 @@ export class AnalyticsController {
   getSalesTrends(@Request() req: { user: { userId: string } }) {
     return this.analyticsService.getSalesTrends(req.user.userId);
   }
+
+  @Get('order-status')
+  getOrderStatus(@Request() req: { user: { userId: string } }) {
+    return this.analyticsService.getOrderStatus(req.user.userId);
+  }
 }
