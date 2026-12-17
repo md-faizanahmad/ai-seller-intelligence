@@ -267,4 +267,38 @@ export class AnalyticsService {
         revenue: Number(product.revenue.toFixed(2)),
       }));
   }
+
+  async getExpenseAnalytics(userId: string) {
+    const expenses = await this.prisma.expense.findMany({
+      where: {
+        sku: {
+          product: {
+            userId,
+          },
+        },
+      },
+      select: {
+        type: true,
+        amount: true,
+      },
+    });
+
+    const breakdown = new Map<string, number>();
+    let totalExpenses = 0;
+
+    for (const expense of expenses) {
+      const amount = Number(expense.amount);
+
+      totalExpenses += amount;
+      breakdown.set(expense.type, (breakdown.get(expense.type) ?? 0) + amount);
+    }
+
+    return {
+      totalExpenses: Number(totalExpenses.toFixed(2)),
+      breakdown: Array.from(breakdown, ([type, amount]) => ({
+        type,
+        amount: Number(amount.toFixed(2)),
+      })),
+    };
+  }
 }
