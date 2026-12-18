@@ -1,9 +1,3 @@
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL;
-
-if (!API_BASE_URL) {
-  throw new Error('NEXT_PUBLIC_API_URL is not configured');
-}
-
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -17,14 +11,13 @@ export class ApiError extends Error {
 
 type ApiRequestOptions = Omit<RequestInit, 'body'> & {
   body?: unknown;
-  token?: string;
 };
 
 async function request<T>(
   endpoint: string,
   options: ApiRequestOptions = {},
 ): Promise<T> {
-  const { body, token, headers: customHeaders, ...requestOptions } = options;
+  const { body, headers: customHeaders, ...requestOptions } = options;
 
   const headers = new Headers(customHeaders);
 
@@ -32,13 +25,11 @@ async function request<T>(
     headers.set('Content-Type', 'application/json');
   }
 
-  if (token) {
-    headers.set('Authorization', `Bearer ${token}`);
-  }
-
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+  const response = await fetch(`/api/backend${endpoint}`, {
     ...requestOptions,
     headers,
+    credentials: 'same-origin',
+    cache: 'no-store',
     body:
       body === undefined
         ? undefined
@@ -72,33 +63,36 @@ async function request<T>(
 }
 
 export const apiClient = {
-  get<T>(endpoint: string, token?: string): Promise<T> {
+  get<T>(endpoint: string): Promise<T> {
     return request<T>(endpoint, {
       method: 'GET',
-      token,
     });
   },
 
-  post<T>(endpoint: string, body?: unknown, token?: string): Promise<T> {
+  post<T>(endpoint: string, body?: unknown): Promise<T> {
     return request<T>(endpoint, {
       method: 'POST',
       body,
-      token,
     });
   },
 
-  patch<T>(endpoint: string, body?: unknown, token?: string): Promise<T> {
+  patch<T>(endpoint: string, body?: unknown): Promise<T> {
     return request<T>(endpoint, {
       method: 'PATCH',
       body,
-      token,
     });
   },
 
-  delete<T>(endpoint: string, token?: string): Promise<T> {
+  put<T>(endpoint: string, body?: unknown): Promise<T> {
+    return request<T>(endpoint, {
+      method: 'PUT',
+      body,
+    });
+  },
+
+  delete<T>(endpoint: string): Promise<T> {
     return request<T>(endpoint, {
       method: 'DELETE',
-      token,
     });
   },
 };
