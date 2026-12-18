@@ -9,23 +9,40 @@ interface AuthProviderProps {
 }
 
 export function AuthProvider({ children }: AuthProviderProps) {
-  const setUser = useAuthStore((state) => state.setUser);
-  const clearUser = useAuthStore((state) => state.clearUser);
-
   useEffect(() => {
     let isMounted = true;
 
     async function initializeAuth() {
+      const initialRevision = useAuthStore.getState().authRevision;
+
       try {
         const profile = await authService.getProfile();
 
-        if (isMounted) {
-          setUser(profile);
+        if (!isMounted) return;
+
+        const currentState = useAuthStore.getState();
+
+        if (
+          currentState.authRevision !== initialRevision ||
+          currentState.status !== 'loading'
+        ) {
+          return;
         }
+
+        currentState.setUser(profile);
       } catch {
-        if (isMounted) {
-          clearUser();
+        if (!isMounted) return;
+
+        const currentState = useAuthStore.getState();
+
+        if (
+          currentState.authRevision !== initialRevision ||
+          currentState.status !== 'loading'
+        ) {
+          return;
         }
+
+        currentState.clearUser();
       }
     }
 
@@ -34,7 +51,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     return () => {
       isMounted = false;
     };
-  }, [setUser, clearUser]);
+  }, []);
 
   return children;
 }
