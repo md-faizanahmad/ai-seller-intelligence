@@ -13,6 +13,8 @@ import type { AnalyticsPeriod } from '@/features/dashboard/services/dashboard.se
 
 import React from 'react';
 import { Button } from '../../../components/ui/button';
+import { SalesTrendsChart } from '@/features/dashboard/components/sales-trends-chart';
+import { ProfitTrendsChart } from '@/features/dashboard/components/profit-trends-chart';
 
 const periods: { label: string; value: AnalyticsPeriod }[] = [
   { label: 'Today', value: 'today' },
@@ -201,6 +203,30 @@ export default function DashboardPage() {
           </div>
         </section>
       )}
+
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+        <section className="rounded-xl border bg-card p-5">
+          <div className="mb-5">
+            <h2 className="text-lg font-semibold">Sales Trends</h2>
+            <p className="text-sm text-muted-foreground">
+              Daily revenue from delivered orders
+            </p>
+          </div>
+
+          <SalesTrendsChart period={period} />
+        </section>
+
+        <section className="rounded-xl border bg-card p-5">
+          <div className="mb-5">
+            <h2 className="text-lg font-semibold">Profit Trends</h2>
+            <p className="text-sm text-muted-foreground">
+              Revenue, costs, expenses and net profit
+            </p>
+          </div>
+
+          <ProfitTrendsChart period={period} />
+        </section>
+      </div>
     </div>
   );
 }
