@@ -36,3 +36,37 @@ export interface ProfitTrendItem {
   expenses: number;
   netProfit: number;
 }
+
+export interface OrderStatusBreakdownItem {
+  orderStatus: string;
+  _count: {
+    _all: number;
+  };
+}
+
+export interface MarketplacePerformanceItem {
+  marketplace: string;
+  _count: {
+    _all: number;
+  };
+  _sum: {
+    totalAmount: string | null;
+  };
+}
+
+export interface TopProductItem {
+  productId: string;
+  productName: string;
+  unitsSold: number;
+  revenue: number;
+}
+
+export interface ExpenseBreakdownItem {
+  type: string;
+  _sum: {
+    amount: string | null;
+  };
+  _count: {
+    _all: number;
+  };
+}
