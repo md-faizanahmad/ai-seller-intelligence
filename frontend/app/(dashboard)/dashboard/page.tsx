@@ -16,6 +16,7 @@ import { Button } from '../../../components/ui/button';
 import { SalesTrendsChart } from '@/features/dashboard/components/sales-trends-chart';
 import { ProfitTrendsChart } from '@/features/dashboard/components/profit-trends-chart';
 import { OrderStatusChart } from '@/features/dashboard/components/order-status-chart';
+import { MarketplacePerformanceChart } from '@/features/dashboard/components/marketplace-performance-chart';
 
 const periods: { label: string; value: AnalyticsPeriod }[] = [
   { label: 'Today', value: 'today' },
@@ -238,6 +239,17 @@ export default function DashboardPage() {
         </div>
 
         <OrderStatusChart period={period} />
+      </section>
+
+      <section className="rounded-xl border bg-card p-5">
+        <div className="mb-5">
+          <h2 className="text-lg font-semibold">Marketplace Performance</h2>
+          <p className="text-sm text-muted-foreground">
+            Delivered revenue by marketplace
+          </p>
+        </div>
+
+        <MarketplacePerformanceChart period={period} />
       </section>
     </div>
   );
