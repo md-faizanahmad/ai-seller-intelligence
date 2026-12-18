@@ -18,6 +18,7 @@ import { ProfitTrendsChart } from '@/features/dashboard/components/profit-trends
 import { OrderStatusChart } from '@/features/dashboard/components/order-status-chart';
 import { MarketplacePerformanceChart } from '@/features/dashboard/components/marketplace-performance-chart';
 import { TopProductsTable } from '@/features/dashboard/components/top-products-table';
+import { ExpenseBreakdownChart } from '@/features/dashboard/components/expense-breakdown-chart';
 
 const periods: { label: string; value: AnalyticsPeriod }[] = [
   { label: 'Today', value: 'today' },
@@ -262,6 +263,17 @@ export default function DashboardPage() {
         </div>
 
         <TopProductsTable period={period} />
+      </section>
+
+      <section className="rounded-xl border bg-card p-5">
+        <div className="mb-5">
+          <h2 className="text-lg font-semibold">Expense Breakdown</h2>
+          <p className="text-sm text-muted-foreground">
+            Expenses grouped by category
+          </p>
+        </div>
+
+        <ExpenseBreakdownChart period={period} />
       </section>
     </div>
   );
