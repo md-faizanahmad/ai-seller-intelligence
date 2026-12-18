@@ -1,4 +1,4 @@
-import { apiClient } from '@/lib/api/api-client';
+import { ApiError } from '@/lib/api/api-client';
 import type {
   AuthProfile,
   AuthResponse,
@@ -14,45 +14,58 @@ const AUTH_ENDPOINTS = {
   logout: '/api/auth/logout',
 } as const;
 
+async function authRequest<T>(
+  endpoint: string,
+  options: RequestInit = {},
+): Promise<T> {
+  const response = await fetch(endpoint, {
+    ...options,
+    credentials: 'same-origin',
+    cache: 'no-store',
+  });
+
+  const data: unknown = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    const message =
+      typeof data === 'object' && data !== null && 'message' in data
+        ? Array.isArray(data.message)
+          ? data.message.join(', ')
+          : String(data.message)
+        : response.statusText || 'Authentication request failed';
+
+    throw new ApiError(message, response.status, data);
+  }
+
+  return data as T;
+}
+
 export const authService = {
   register(payload: RegisterRequest): Promise<RegisterResponse> {
-    return apiClient.post<RegisterResponse>(AUTH_ENDPOINTS.register, payload);
+    return authRequest<RegisterResponse>(AUTH_ENDPOINTS.register, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
   },
 
   login(payload: LoginRequest): Promise<AuthResponse> {
-    return apiClient.post<AuthResponse>(AUTH_ENDPOINTS.login, payload);
+    return authRequest<AuthResponse>(AUTH_ENDPOINTS.login, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
   },
 
-  async getProfile(): Promise<AuthProfile> {
-    const response = await fetch(AUTH_ENDPOINTS.profile, {
+  getProfile(): Promise<AuthProfile> {
+    return authRequest<AuthProfile>(AUTH_ENDPOINTS.profile, {
       method: 'GET',
-      credentials: 'same-origin',
-      cache: 'no-store',
     });
-
-    const data: unknown = await response.json().catch(() => null);
-
-    if (!response.ok) {
-      const message =
-        typeof data === 'object' && data !== null && 'message' in data
-          ? String(data.message)
-          : 'Unable to retrieve profile';
-
-      throw new Error(message);
-    }
-
-    return data as AuthProfile;
   },
 
   async logout(): Promise<void> {
-    const response = await fetch(AUTH_ENDPOINTS.logout, {
+    await authRequest<{ message: string }>(AUTH_ENDPOINTS.logout, {
       method: 'POST',
-      credentials: 'same-origin',
-      cache: 'no-store',
     });
-
-    if (!response.ok) {
-      throw new Error('Unable to log out');
-    }
   },
 };
