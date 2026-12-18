@@ -1,10 +1,16 @@
 import type { ReactNode } from 'react';
+
 import { ProtectedRoute } from '@/features/auth/components/protected-route';
+import { DashboardShell } from '@/components/dashboard/dashboard-shell';
 
 interface DashboardLayoutProps {
   children: ReactNode;
 }
 
 export default function DashboardLayout({ children }: DashboardLayoutProps) {
-  return <ProtectedRoute>{children}</ProtectedRoute>;
+  return (
+    <ProtectedRoute>
+      <DashboardShell>{children}</DashboardShell>
+    </ProtectedRoute>
+  );
 }
