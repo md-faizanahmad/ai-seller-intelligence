@@ -21,12 +21,10 @@ export interface RegisterUser extends AuthUser {
 
 export interface AuthResponse {
   user: AuthUser;
-  accessToken: string;
 }
 
 export interface RegisterResponse {
   user: RegisterUser;
-  accessToken: string;
 }
 
 export interface AuthProfile {
