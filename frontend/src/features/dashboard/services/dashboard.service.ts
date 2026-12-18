@@ -1,4 +1,5 @@
 import { apiClient } from '@/lib/api/api-client';
+import type { DashboardOverview } from '../types/dashboard.types';
 
 export type AnalyticsPeriod = 'today' | '7d' | '30d' | 'month' | 'year' | 'all';
 
@@ -17,8 +18,8 @@ function withPeriod(endpoint: string, period: AnalyticsPeriod) {
 }
 
 export const dashboardService = {
-  getOverview(period: AnalyticsPeriod = '30d') {
-    return apiClient.get<unknown>(
+  getOverview(period: AnalyticsPeriod = '30d'): Promise<DashboardOverview> {
+    return apiClient.get<DashboardOverview>(
       withPeriod(DASHBOARD_ENDPOINTS.overview, period),
     );
   },
