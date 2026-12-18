@@ -10,12 +10,27 @@ interface ImportOrdersInput {
   orders: GroupedOrder[];
 }
 
+interface SkippedOrderDetail {
+  externalOrderId: string;
+  reason:
+    | 'UNSUPPORTED_STATUS'
+    | 'NO_ITEMS'
+    | 'INVALID_ORDER_DATE'
+    | 'INVALID_TOTAL_AMOUNT'
+    | 'INVALID_QUANTITY'
+    | 'INVALID_UNIT_PRICE'
+    | 'UNMATCHED_SKU'
+    | 'DATABASE_ERROR';
+  unmatchedSkus?: string[];
+}
+
 interface ImportOrdersResult {
   importedOrders: number;
   importedItems: number;
   skippedOrders: number;
   unmatchedSkus: string[];
   duplicateOrders: string[];
+  skippedOrderDetails: SkippedOrderDetail[];
 }
 
 const ORDER_STATUS_MAP: Record<NormalizedOrderStatus, OrderStatus | null> = {
@@ -44,6 +59,7 @@ export class OrderImportService {
       skippedOrders: 0,
       unmatchedSkus: [],
       duplicateOrders: [],
+      skippedOrderDetails: [],
     };
 
     if (input.orders.length === 0) {
@@ -81,10 +97,24 @@ export class OrderImportService {
     );
 
     for (const order of input.orders) {
+      const skip = (
+        reason: SkippedOrderDetail['reason'],
+        unmatchedSkus?: string[],
+      ) => {
+        result.skippedOrders++;
+
+        result.skippedOrderDetails.push({
+          externalOrderId: order.externalOrderId,
+          reason,
+          ...(unmatchedSkus?.length ? { unmatchedSkus } : {}),
+        });
+      };
+
+      // Validate order status.
       const orderStatus = ORDER_STATUS_MAP[order.orderStatus];
 
       if (!orderStatus) {
-        result.skippedOrders++;
+        skip('UNSUPPORTED_STATUS');
 
         this.logger.warn(
           `Skipping order ${order.externalOrderId}: unsupported order status.`,
@@ -93,15 +123,68 @@ export class OrderImportService {
         continue;
       }
 
+      // Validate order items.
+      if (!order.items || order.items.length === 0) {
+        skip('NO_ITEMS');
+        continue;
+      }
+
+      // Validate order date.
+      if (
+        !(order.orderDate instanceof Date) ||
+        Number.isNaN(order.orderDate.getTime())
+      ) {
+        skip('INVALID_ORDER_DATE');
+        continue;
+      }
+
+      // Validate total amount.
+      if (
+        typeof order.totalAmount !== 'number' ||
+        !Number.isFinite(order.totalAmount) ||
+        order.totalAmount < 0
+      ) {
+        skip('INVALID_TOTAL_AMOUNT');
+        continue;
+      }
+
+      // Validate item quantities.
+      const hasInvalidQuantity = order.items.some(
+        (item) => !Number.isInteger(item.quantity) || item.quantity <= 0,
+      );
+
+      if (hasInvalidQuantity) {
+        skip('INVALID_QUANTITY');
+        continue;
+      }
+
+      // Validate item prices before Prisma Decimal conversion.
+      const hasInvalidPrice = order.items.some(
+        (item) =>
+          item.unitPrice === null ||
+          typeof item.unitPrice !== 'number' ||
+          !Number.isFinite(item.unitPrice) ||
+          item.unitPrice < 0,
+      );
+
+      if (hasInvalidPrice) {
+        skip('INVALID_UNIT_PRICE');
+        continue;
+      }
+
+      // Every item must match a listing owned by this seller.
       const unmatchedItems = order.items.filter(
         (item) => !listingMap.has(item.sellerSku),
       );
 
       if (unmatchedItems.length > 0) {
-        result.skippedOrders++;
+        const unmatchedSkus = unmatchedItems.map((item) => item.sellerSku);
 
-        result.unmatchedSkus.push(
-          ...unmatchedItems.map((item) => item.sellerSku),
+        result.unmatchedSkus.push(...unmatchedSkus);
+        skip('UNMATCHED_SKU', unmatchedSkus);
+
+        this.logger.warn(
+          `Skipping order ${order.externalOrderId}: unmatched SKUs: ${unmatchedSkus.join(', ')}`,
         );
 
         continue;
@@ -139,7 +222,7 @@ export class OrderImportService {
                 create: order.items.map((item) => ({
                   marketplaceListingId: listingMap.get(item.sellerSku)!,
                   quantity: item.quantity,
-                  unitPrice: new Prisma.Decimal(item.unitPrice),
+                  unitPrice: new Prisma.Decimal(item.unitPrice!),
                 })),
               },
             },
@@ -168,7 +251,7 @@ export class OrderImportService {
           error instanceof Error ? error.stack : String(error),
         );
 
-        result.skippedOrders++;
+        skip('DATABASE_ERROR');
       }
     }
 
