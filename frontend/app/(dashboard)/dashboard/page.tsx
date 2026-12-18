@@ -17,6 +17,7 @@ import { SalesTrendsChart } from '@/features/dashboard/components/sales-trends-c
 import { ProfitTrendsChart } from '@/features/dashboard/components/profit-trends-chart';
 import { OrderStatusChart } from '@/features/dashboard/components/order-status-chart';
 import { MarketplacePerformanceChart } from '@/features/dashboard/components/marketplace-performance-chart';
+import { TopProductsTable } from '@/features/dashboard/components/top-products-table';
 
 const periods: { label: string; value: AnalyticsPeriod }[] = [
   { label: 'Today', value: 'today' },
@@ -250,6 +251,17 @@ export default function DashboardPage() {
         </div>
 
         <MarketplacePerformanceChart period={period} />
+      </section>
+
+      <section className="rounded-xl border bg-card p-5">
+        <div className="mb-5">
+          <h2 className="text-lg font-semibold">Top Products</h2>
+          <p className="text-sm text-muted-foreground">
+            Best-performing products by delivered sales revenue
+          </p>
+        </div>
+
+        <TopProductsTable period={period} />
       </section>
     </div>
   );
