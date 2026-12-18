@@ -12,6 +12,7 @@ export function useLogout() {
 
     onSuccess: () => {
       clearUser();
+      window.location.replace('/login');
     },
   });
 }
