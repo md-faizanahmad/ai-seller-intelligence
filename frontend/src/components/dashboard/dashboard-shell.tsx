@@ -10,6 +10,7 @@ import {
   Receipt,
   BarChart3,
   LogOut,
+  FileUp,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 
@@ -46,6 +47,11 @@ const navigation = [
     label: 'Analytics',
     href: '/analytics',
     icon: BarChart3,
+  },
+  {
+    label: 'Report Imports',
+    href: '/imports',
+    icon: FileUp,
   },
 ];
 
