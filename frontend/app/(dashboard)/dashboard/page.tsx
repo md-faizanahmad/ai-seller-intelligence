@@ -15,6 +15,7 @@ import React from 'react';
 import { Button } from '../../../components/ui/button';
 import { SalesTrendsChart } from '@/features/dashboard/components/sales-trends-chart';
 import { ProfitTrendsChart } from '@/features/dashboard/components/profit-trends-chart';
+import { OrderStatusChart } from '@/features/dashboard/components/order-status-chart';
 
 const periods: { label: string; value: AnalyticsPeriod }[] = [
   { label: 'Today', value: 'today' },
@@ -227,6 +228,17 @@ export default function DashboardPage() {
           <ProfitTrendsChart period={period} />
         </section>
       </div>
+
+      <section className="rounded-xl border bg-card p-5">
+        <div className="mb-5">
+          <h2 className="text-lg font-semibold">Order Status</h2>
+          <p className="text-sm text-muted-foreground">
+            Distribution of orders by status
+          </p>
+        </div>
+
+        <OrderStatusChart period={period} />
+      </section>
     </div>
   );
 }
