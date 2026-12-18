@@ -8,9 +8,10 @@ import type {
 } from '../types/auth.types';
 
 const AUTH_ENDPOINTS = {
-  register: '/auth/register',
-  login: '/auth/login',
-  profile: '/auth/profile',
+  register: '/api/auth/register',
+  login: '/api/auth/login',
+  profile: '/api/auth/profile',
+  logout: '/api/auth/logout',
 } as const;
 
 export const authService = {
@@ -22,7 +23,36 @@ export const authService = {
     return apiClient.post<AuthResponse>(AUTH_ENDPOINTS.login, payload);
   },
 
-  getProfile(token: string): Promise<AuthProfile> {
-    return apiClient.get<AuthProfile>(AUTH_ENDPOINTS.profile, token);
+  async getProfile(): Promise<AuthProfile> {
+    const response = await fetch(AUTH_ENDPOINTS.profile, {
+      method: 'GET',
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
+
+    const data: unknown = await response.json().catch(() => null);
+
+    if (!response.ok) {
+      const message =
+        typeof data === 'object' && data !== null && 'message' in data
+          ? String(data.message)
+          : 'Unable to retrieve profile';
+
+      throw new Error(message);
+    }
+
+    return data as AuthProfile;
+  },
+
+  async logout(): Promise<void> {
+    const response = await fetch(AUTH_ENDPOINTS.logout, {
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
+
+    if (!response.ok) {
+      throw new Error('Unable to log out');
+    }
   },
 };
