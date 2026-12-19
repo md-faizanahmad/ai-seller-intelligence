@@ -49,9 +49,8 @@ export class OrderImportValidator {
     }
 
     if (
-      typeof order.totalAmount !== 'number' ||
-      !Number.isFinite(order.totalAmount) ||
-      order.totalAmount < 0
+      order.totalAmount !== null &&
+      (!Number.isFinite(order.totalAmount) || order.totalAmount < 0)
     ) {
       return { valid: false, status, error: 'INVALID_TOTAL_AMOUNT' };
     }

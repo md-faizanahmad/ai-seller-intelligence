@@ -81,7 +81,10 @@ export class OrderImportService {
               externalOrderId: order.externalOrderId,
               orderStatus: validation.status!,
               orderDate: order.orderDate,
-              totalAmount: new Prisma.Decimal(order.totalAmount),
+              totalAmount:
+                order.totalAmount === null
+                  ? null
+                  : new Prisma.Decimal(order.totalAmount),
 
               // Marketplace listing and internal SKU are not required.
               // Preserve marketplace SKU and available product information.
