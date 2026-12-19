@@ -7,8 +7,8 @@ import {
 export interface GroupedOrderItem {
   sellerSku: string;
   quantity: number;
-  unitPrice: number;
-  lineTotal: number;
+  unitPrice: number | null;
+  lineTotal: number | null;
 }
 
 export interface GroupedOrder {
@@ -16,7 +16,7 @@ export interface GroupedOrder {
   orderDate: Date;
   orderStatus: NormalizedOrderStatus;
   items: GroupedOrderItem[];
-  totalAmount: number;
+  totalAmount: number | null;
 }
 
 @Injectable()
@@ -25,11 +25,10 @@ export class OrderGroupMapper {
     const groups = new Map<string, GroupedOrder>();
 
     for (const row of rows) {
-      if (row.unitPrice === null) {
-        throw new Error(
-          `Missing unit price for order ${row.externalOrderId}, SKU ${row.sellerSku}.`,
-        );
-      }
+      const lineTotal =
+        row.unitPrice === null
+          ? null
+          : this.calculateLineTotal(row.quantity, row.unitPrice);
 
       const existing = groups.get(row.externalOrderId);
 
@@ -50,18 +49,17 @@ export class OrderGroupMapper {
           sellerSku: row.sellerSku,
           quantity: row.quantity,
           unitPrice: row.unitPrice,
-          lineTotal: this.calculateLineTotal(row.quantity, row.unitPrice),
+          lineTotal,
         });
 
-        existing.totalAmount = this.roundAmount(
-          existing.totalAmount +
-            this.calculateLineTotal(row.quantity, row.unitPrice),
-        );
+        // Do not calculate partial revenue when any item price is missing.
+        existing.totalAmount =
+          existing.totalAmount === null || lineTotal === null
+            ? null
+            : this.roundAmount(existing.totalAmount + lineTotal);
 
         continue;
       }
-
-      const lineTotal = this.calculateLineTotal(row.quantity, row.unitPrice);
 
       groups.set(row.externalOrderId, {
         externalOrderId: row.externalOrderId,
