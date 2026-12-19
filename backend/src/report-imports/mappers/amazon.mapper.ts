@@ -8,6 +8,7 @@ import {
 export class AmazonMapper {
   constructor(private readonly normalizedOrderMapper: NormalizedOrderMapper) {}
 
+  // Maps Amazon report headers to normalized order fields.
   private readonly headerMappings: Record<string, string> = {
     'amazon-order-id': 'externalOrderId',
     'order-id': 'externalOrderId',
@@ -16,6 +17,9 @@ export class AmazonMapper {
     'order-status': 'orderStatus',
     sku: 'sellerSku',
     'seller-sku': 'sellerSku',
+    'product-name': 'productName',
+    'product-title': 'productName',
+    title: 'productName',
     quantity: 'quantity',
     'quantity-purchased': 'quantity',
     'item-price': 'unitPrice',
@@ -25,17 +29,21 @@ export class AmazonMapper {
   mapRows(rows: Record<string, string>[]): NormalizedOrderRow[] {
     return rows.map((row, index) => {
       const normalizedHeaders = this.normalizeHeaders(row);
-      const orderDate = this.normalizedOrderMapper.parseDate(
-        normalizedHeaders.orderDate ?? '',
-      );
-      const quantity = this.normalizedOrderMapper.parseQuantity(
-        normalizedHeaders.quantity ?? '',
-      );
 
       const externalOrderId = normalizedHeaders.externalOrderId?.trim();
       const sellerSku = normalizedHeaders.sellerSku?.trim();
 
-      if (!externalOrderId || !sellerSku || !orderDate || !quantity) {
+      const orderDate = this.normalizedOrderMapper.parseDate(
+        normalizedHeaders.orderDate ?? '',
+      );
+
+      const quantity = this.normalizedOrderMapper.parseQuantity(
+        normalizedHeaders.quantity ?? '',
+      );
+
+      // Order ID, SKU, date and quantity are required to identify an order item.
+      // Product name and item price are optional.
+      if (!externalOrderId || !sellerSku || !orderDate || quantity === null) {
         throw new Error(`Invalid Amazon order data at row ${index + 1}.`);
       }
 
@@ -46,6 +54,9 @@ export class AmazonMapper {
           normalizedHeaders.orderStatus ?? '',
         ),
         sellerSku,
+        productName: this.normalizedOrderMapper.parseProductName(
+          normalizedHeaders.productName ?? '',
+        ),
         quantity,
         unitPrice: this.normalizedOrderMapper.parsePrice(
           normalizedHeaders.unitPrice ?? '',

@@ -16,6 +16,7 @@ export interface NormalizedOrderRow {
   orderDate: Date;
   orderStatus: NormalizedOrderStatus;
   sellerSku: string;
+  productName: string | null;
   quantity: number;
   unitPrice: number | null;
 }
@@ -46,37 +47,31 @@ export class NormalizedOrderMapper {
   }
 
   parseDate(value: string): Date | null {
+    if (!value?.trim()) return null;
+
     const date = new Date(value);
 
-    if (Number.isNaN(date.getTime())) {
-      return null;
-    }
-
-    return date;
+    return Number.isNaN(date.getTime()) ? null : date;
   }
 
   parseQuantity(value: string): number | null {
+    if (!value?.trim()) return null;
+
     const quantity = Number(value);
 
-    if (!Number.isInteger(quantity) || quantity <= 0) {
-      return null;
-    }
-
-    return quantity;
+    return Number.isInteger(quantity) && quantity > 0 ? quantity : null;
   }
 
   parsePrice(value: string): number | null {
-    if (!value.trim()) {
-      return null;
-    }
+    if (!value?.trim()) return null;
 
     const normalized = value.replace(/[,₹\s]/g, '');
     const price = Number(normalized);
 
-    if (!Number.isFinite(price) || price < 0) {
-      return null;
-    }
+    return Number.isFinite(price) && price >= 0 ? price : null;
+  }
 
-    return price;
+  parseProductName(value: string): string | null {
+    return value?.trim() || null;
   }
 }
