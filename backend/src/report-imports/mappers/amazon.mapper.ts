@@ -8,22 +8,28 @@ import {
 export class AmazonMapper {
   constructor(private readonly normalizedOrderMapper: NormalizedOrderMapper) {}
 
-  // Maps Amazon report headers to normalized order fields.
+  // Maps normalized Amazon headers to internal order fields.
   private readonly headerMappings: Record<string, string> = {
-    'amazon-order-id': 'externalOrderId',
-    'order-id': 'externalOrderId',
-    'purchase-date': 'orderDate',
-    'order-date': 'orderDate',
-    'order-status': 'orderStatus',
+    amazonorderid: 'externalOrderId',
+    orderid: 'externalOrderId',
+
+    purchasedate: 'orderDate',
+    orderdate: 'orderDate',
+
+    orderstatus: 'orderStatus',
+
     sku: 'sellerSku',
-    'seller-sku': 'sellerSku',
-    'product-name': 'productName',
-    'product-title': 'productName',
+    sellersku: 'sellerSku',
+
+    productname: 'productName',
+    producttitle: 'productName',
     title: 'productName',
+
     quantity: 'quantity',
-    'quantity-purchased': 'quantity',
-    'item-price': 'unitPrice',
-    'item-price-amount': 'unitPrice',
+    quantitypurchased: 'quantity',
+
+    itemprice: 'unitPrice',
+    itempriceamount: 'unitPrice',
   };
 
   mapRows(rows: Record<string, string>[]): NormalizedOrderRow[] {
@@ -41,8 +47,6 @@ export class AmazonMapper {
         normalizedHeaders.quantity ?? '',
       );
 
-      // Order ID, SKU, date and quantity are required to identify an order item.
-      // Product name and item price are optional.
       if (!externalOrderId || !sellerSku || !orderDate || quantity === null) {
         throw new Error(`Invalid Amazon order data at row ${index + 1}.`);
       }
@@ -71,7 +75,7 @@ export class AmazonMapper {
     const normalized: Record<string, string> = {};
 
     for (const [header, value] of Object.entries(row)) {
-      const key = header.trim().toLowerCase();
+      const key = header.toLowerCase().replace(/[^a-z0-9]/g, '');
       const mappedKey = this.headerMappings[key];
 
       if (mappedKey) {
