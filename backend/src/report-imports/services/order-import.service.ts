@@ -13,12 +13,12 @@ interface ImportOrdersInput {
   orders: GroupedOrder[];
 }
 
-interface SkippedOrderDetail {
+export interface SkippedOrderDetail {
   externalOrderId: string;
   reason: OrderValidationError | 'DATABASE_ERROR';
 }
 
-interface ImportOrdersResult {
+export interface ImportOrdersResult {
   importedOrders: number;
   importedItems: number;
   skippedOrders: number;

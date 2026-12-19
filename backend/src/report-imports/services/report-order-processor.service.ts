@@ -9,7 +9,6 @@ import { AmazonMapper } from '../mappers/amazon.mapper.js';
 import { FlipkartMapper } from '../mappers/flipkart.mapper.js';
 import { MeeshoMapper } from '../mappers/meesho.mapper.js';
 import { OrderGroupMapper } from '../mappers/order-group.mapper.js';
-
 import { OrderImportService } from './order-import.service.js';
 
 @Injectable()
@@ -31,7 +30,7 @@ export class ReportOrderProcessorService {
   async process(
     userId: string,
     marketplace: Marketplace,
-    rows: Record<string, unknown>[],
+    rows: Record<string, string>[],
     headers: string[],
   ) {
     let normalizedRows;

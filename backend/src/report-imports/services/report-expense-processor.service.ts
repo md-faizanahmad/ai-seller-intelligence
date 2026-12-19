@@ -31,7 +31,7 @@ export class ReportExpenseProcessorService {
   async process(
     userId: string,
     marketplace: Marketplace,
-    rows: Record<string, unknown>[],
+    rows: Record<string, string>[],
     headers: string[],
   ) {
     let normalizedExpenses;

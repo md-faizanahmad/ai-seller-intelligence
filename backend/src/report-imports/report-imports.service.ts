@@ -81,6 +81,7 @@ export class ReportImportsService {
 
       let importResult = null;
       let successMessage = 'Report uploaded and validated successfully.';
+      let processedRows = 0;
 
       // Delegate marketplace-specific processing to separate services.
       if (reportType === 'ORDERS') {
@@ -93,6 +94,7 @@ export class ReportImportsService {
 
         importResult = result.importResult;
         successMessage = result.message;
+        processedRows = result.importResult.importedOrders;
       } else if (reportType === 'EXPENSES') {
         const result = await this.reportExpenseProcessor.process(
           userId,
@@ -103,18 +105,12 @@ export class ReportImportsService {
 
         importResult = result.importResult;
         successMessage = result.message;
+        processedRows = result.importResult.importedExpenses;
       } else {
         throw new BadRequestException(
           `Unsupported report type "${reportType}" for marketplace "${marketplace}".`,
         );
       }
-
-      const processedRows =
-        importResult?.importedOrders ??
-        importResult?.importedExpenses ??
-        importResult?.importedItems ??
-        0;
-
       const updatedImport = await this.prisma.reportImport.update({
         where: { id: reportImport.id },
         data: {
