@@ -5,7 +5,6 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { extname } from 'node:path';
-import { Marketplace } from '@prisma/client';
 
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateReportImportDto } from './dto/create-report-import.dto.js';
@@ -15,16 +14,7 @@ import { ReportValidator } from './validators/report.validator.js';
 import { FileStorageService } from './storage/file-storage.service.js';
 
 import { ReportOrderProcessorService } from './services/report-order-processor.service.js';
-
-import { AmazonExpensesValidator } from './validators/amazon-expenses.validator.js';
-import { FlipkartExpensesValidator } from './validators/flipkart-expenses.validator.js';
-import { MeeshoExpensesValidator } from './validators/meesho-expenses.validator.js';
-
-import { AmazonExpenseMapper } from './mappers/amazon-expense.mapper.js';
-import { FlipkartExpenseMapper } from './mappers/flipkart-expense.mapper.js';
-import { MeeshoExpenseMapper } from './mappers/meesho-expense.mapper.js';
-import { ExpenseGroupMapper } from './mappers/expense-group.mapper.js';
-import { ExpenseImportService } from './services/expense-import.service.js';
+import { ReportExpenseProcessorService } from './services/report-expense-processor.service.js';
 
 @Injectable()
 export class ReportImportsService {
@@ -34,19 +24,8 @@ export class ReportImportsService {
     private readonly excelParser: ExcelParser,
     private readonly reportValidator: ReportValidator,
     private readonly fileStorage: FileStorageService,
-
     private readonly reportOrderProcessor: ReportOrderProcessorService,
-
-    // Expense processing remains here until it is extracted separately.
-    private readonly amazonExpensesValidator: AmazonExpensesValidator,
-    private readonly flipkartExpensesValidator: FlipkartExpensesValidator,
-    private readonly meeshoExpensesValidator: MeeshoExpensesValidator,
-
-    private readonly amazonExpenseMapper: AmazonExpenseMapper,
-    private readonly flipkartExpenseMapper: FlipkartExpenseMapper,
-    private readonly meeshoExpenseMapper: MeeshoExpenseMapper,
-    private readonly expenseGroupMapper: ExpenseGroupMapper,
-    private readonly expenseImportService: ExpenseImportService,
+    private readonly reportExpenseProcessor: ReportExpenseProcessorService,
   ) {}
 
   async create(
@@ -84,6 +63,7 @@ export class ReportImportsService {
     }
 
     try {
+      // Parse the uploaded file according to its extension.
       const rows =
         extension === '.csv'
           ? this.csvParser.parseFile(file.buffer)
@@ -99,23 +79,11 @@ export class ReportImportsService {
       const marketplace = dto.marketplace;
       const reportType = dto.reportType?.trim().toUpperCase();
 
-      let importResult: {
-        importedItems?: number;
-        importedExpenses?: number;
-        skippedExpenses?: number;
-        unmatchedSkus?: string[];
-        importedOrders?: number;
-        importedOrdersCount?: number;
-        importedItemsCount?: number;
-        skippedOrders?: number;
-        duplicateOrders?: string[];
-        skippedOrderDetails?: unknown[];
-      } | null = null;
-
+      let importResult = null;
       let successMessage = 'Report uploaded and validated successfully.';
 
+      // Delegate marketplace-specific processing to separate services.
       if (reportType === 'ORDERS') {
-        // Marketplace-specific order logic is handled by its processor.
         const result = await this.reportOrderProcessor.process(
           userId,
           marketplace,
@@ -126,42 +94,15 @@ export class ReportImportsService {
         importResult = result.importResult;
         successMessage = result.message;
       } else if (reportType === 'EXPENSES') {
-        // Expense processing will be extracted into its own service next.
-        let normalizedExpenses;
-
-        switch (marketplace) {
-          case Marketplace.AMAZON:
-            this.amazonExpensesValidator.validate(headers);
-            normalizedExpenses = this.amazonExpenseMapper.mapRows(rows);
-            successMessage = 'Amazon expenses processed successfully.';
-            break;
-
-          case Marketplace.FLIPKART:
-            this.flipkartExpensesValidator.validate(headers);
-            normalizedExpenses = this.flipkartExpenseMapper.mapRows(rows);
-            successMessage = 'Flipkart expenses processed successfully.';
-            break;
-
-          case Marketplace.MEESHO:
-            this.meeshoExpensesValidator.validate(headers);
-            normalizedExpenses = this.meeshoExpenseMapper.mapRows(rows);
-            successMessage = 'Meesho expenses processed successfully.';
-            break;
-
-          default:
-            throw new BadRequestException(
-              `Expense reports are not supported for marketplace "${marketplace}".`,
-            );
-        }
-
-        const groupedExpenses =
-          this.expenseGroupMapper.groupRows(normalizedExpenses);
-
-        importResult = await this.expenseImportService.importExpenses({
+        const result = await this.reportExpenseProcessor.process(
           userId,
           marketplace,
-          expenses: groupedExpenses,
-        });
+          rows,
+          headers,
+        );
+
+        importResult = result.importResult;
+        successMessage = result.message;
       } else {
         throw new BadRequestException(
           `Unsupported report type "${reportType}" for marketplace "${marketplace}".`,
