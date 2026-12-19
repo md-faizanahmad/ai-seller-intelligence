@@ -1,3 +1,4 @@
+import { ReportImportHistory } from '@/features/report-imports/components/report-import-history';
 import { ReportUploadForm } from '@/features/report-imports/components/report-upload-form';
 
 export default function ImportsPage() {
@@ -14,6 +15,7 @@ export default function ImportsPage() {
       </div>
 
       <ReportUploadForm />
+      <ReportImportHistory />
     </div>
   );
 }
