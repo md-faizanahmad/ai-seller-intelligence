@@ -18,6 +18,9 @@ export class FlipkartMapper {
     'order status': 'orderStatus',
     order_status: 'orderStatus',
     status: 'orderStatus',
+    'product name': 'productName',
+    product_name: 'productName',
+    'product-name': 'productName',
     'seller sku': 'sellerSku',
     seller_sku: 'sellerSku',
     sku: 'sellerSku',
@@ -54,6 +57,7 @@ export class FlipkartMapper {
         orderStatus: this.normalizedOrderMapper.normalizeStatus(
           normalizedHeaders.orderStatus ?? '',
         ),
+        productName: normalizedHeaders.productName?.trim() || null,
         sellerSku,
         quantity,
         unitPrice: this.normalizedOrderMapper.parsePrice(

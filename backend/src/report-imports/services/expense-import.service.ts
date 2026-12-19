@@ -80,6 +80,7 @@ export class ExpenseImportService {
       try {
         await this.prisma.expense.create({
           data: {
+            userId: input.userId,
             skuId,
             type: expense.type,
             amount: new Prisma.Decimal(expense.amount),

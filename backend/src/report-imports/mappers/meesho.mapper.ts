@@ -42,6 +42,14 @@ export class MeeshoMapper {
         'sku',
       ]);
 
+      const productName = this.getValue(row, [
+        'product name',
+        'product_name',
+        'product-name',
+        'product title',
+        'product_title',
+      ]);
+
       const quantityValue = this.getValue(row, [
         'quantity',
         'qty',
@@ -82,7 +90,9 @@ export class MeeshoMapper {
         orderDate,
         orderStatus:
           this.normalizedOrderMapper.normalizeStatus(orderStatusValue),
+
         sellerSku,
+        productName: productName?.trim() || null,
         quantity,
         unitPrice,
       };

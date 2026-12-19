@@ -25,6 +25,7 @@ export class ExpensesService {
 
     return this.prisma.expense.create({
       data: {
+        userId,
         skuId: sku.id,
         type: dto.type,
         amount: new Prisma.Decimal(dto.amount.toFixed(2)),
