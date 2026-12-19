@@ -67,7 +67,7 @@ export class AnalyticsBreakdownService {
   }
 
   /**
-   * Returns the top 10 products ranked by delivered sales revenue.
+   * Returns the top 10 identifiable products ranked by delivered sales revenue.
    */
   async getTopProducts(
     userId: string,
@@ -90,20 +90,15 @@ export class AnalyticsBreakdownService {
         },
       },
       select: {
+        productId: true,
+        productName: true,
+        sellerSku: true,
         quantity: true,
         unitPrice: true,
-        marketplaceListing: {
+        product: {
           select: {
-            sku: {
-              select: {
-                product: {
-                  select: {
-                    id: true,
-                    name: true,
-                  },
-                },
-              },
-            },
+            id: true,
+            name: true,
           },
         },
       },
@@ -112,37 +107,45 @@ export class AnalyticsBreakdownService {
     const products = new Map<
       string,
       {
-        productId: string;
+        productId: string | null;
         productName: string;
         unitsSold: number;
         revenue: number;
       }
     >();
 
-    // Aggregate sold quantities and revenue for each product.
+    // Use linked product ID first, then seller SKU as a fallback identity.
     for (const item of orderItems) {
-      const product = item.marketplaceListing.sku.product;
-      const existing = products.get(product.id);
+      const productId = item.product?.id ?? item.productId ?? null;
+      const productName =
+        item.product?.name ?? item.productName ?? item.sellerSku;
 
-      const revenue = Number(item.unitPrice) * item.quantity;
+      if (!productName) continue;
+
+      const key = productId ?? `sku:${item.sellerSku ?? productName}`;
+      const revenue = Number(item.unitPrice ?? 0) * item.quantity;
+      const existing = products.get(key);
 
       if (existing) {
         existing.unitsSold += item.quantity;
         existing.revenue += revenue;
       } else {
-        products.set(product.id, {
-          productId: product.id,
-          productName: product.name,
+        products.set(key, {
+          productId,
+          productName,
           unitsSold: item.quantity,
           revenue,
         });
       }
     }
 
-    // Return the 10 products with the highest revenue.
     return Array.from(products.values())
       .sort((a, b) => b.revenue - a.revenue)
-      .slice(0, 10);
+      .slice(0, 10)
+      .map((product) => ({
+        ...product,
+        revenue: Number(product.revenue.toFixed(2)),
+      }));
   }
 
   /**
@@ -157,11 +160,7 @@ export class AnalyticsBreakdownService {
     return this.prisma.expense.groupBy({
       by: ['type'],
       where: {
-        sku: {
-          product: {
-            userId,
-          },
-        },
+        userId,
         ...(startDate &&
           endDate && {
             expenseDate: {

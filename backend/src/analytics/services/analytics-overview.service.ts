@@ -71,7 +71,7 @@ export class AnalyticsOverviewService {
         },
       }),
 
-      // Revenue includes delivered orders only.
+      // Count non-null totals to detect incomplete revenue data.
       this.prisma.order.aggregate({
         where: {
           userId,
@@ -81,9 +81,12 @@ export class AnalyticsOverviewService {
         _sum: {
           totalAmount: true,
         },
+        _count: {
+          totalAmount: true,
+        },
       }),
 
-      // Fetch delivered items to calculate units sold and product cost.
+      // Listing and cost price are optional in imported order records.
       this.prisma.orderItem.findMany({
         where: {
           order: {
@@ -106,14 +109,10 @@ export class AnalyticsOverviewService {
         },
       }),
 
-      // Expenses are filtered independently using their expense date.
+      // Expenses belong directly to the user, even without a linked SKU.
       this.prisma.expense.aggregate({
         where: {
-          sku: {
-            product: {
-              userId,
-            },
-          },
+          userId,
           ...(expenseDateFilter && {
             expenseDate: expenseDateFilter,
           }),
@@ -124,26 +123,46 @@ export class AnalyticsOverviewService {
       }),
     ]);
 
-    const revenue = Number(deliveredRevenue._sum.totalAmount ?? 0);
+    const revenueIsComplete =
+      deliveredRevenue._count.totalAmount === deliveredOrders;
+
+    const revenue = revenueIsComplete
+      ? Number(deliveredRevenue._sum.totalAmount ?? 0)
+      : null;
 
     const unitsSold = deliveredItems.reduce(
       (total, item) => total + item.quantity,
       0,
     );
 
-    // Uses the current SKU cost price, not historical cost at order time.
-    const productCost = deliveredItems.reduce(
-      (total, item) =>
-        total + Number(item.marketplaceListing.sku.costPrice) * item.quantity,
-      0,
+    // Profit cannot be calculated reliably when any item's cost is missing.
+    const productCostIsComplete = deliveredItems.every(
+      (item) =>
+        item.marketplaceListing?.sku.costPrice !== null &&
+        item.marketplaceListing?.sku.costPrice !== undefined,
     );
+
+    const productCost = productCostIsComplete
+      ? deliveredItems.reduce(
+          (total, item) =>
+            total +
+            Number(item.marketplaceListing!.sku.costPrice) * item.quantity,
+          0,
+        )
+      : null;
 
     const totalExpenses = Number(expenses._sum.amount ?? 0);
 
-    // Net profit = delivered revenue - product cost - recorded expenses.
-    const netProfit = revenue - productCost - totalExpenses;
+    const profitabilityIsComplete = revenue !== null && productCost !== null;
 
-    const profitMargin = revenue > 0 ? (netProfit / revenue) * 100 : 0;
+    const netProfit = profitabilityIsComplete
+      ? revenue - productCost - totalExpenses
+      : null;
+
+    const profitMargin =
+      netProfit !== null && revenue !== null && revenue > 0
+        ? Number(((netProfit / revenue) * 100).toFixed(2))
+        : null;
 
     return {
       sales: {
@@ -163,7 +182,8 @@ export class AnalyticsOverviewService {
       profitability: {
         productCost,
         netProfit,
-        profitMargin: Number(profitMargin.toFixed(2)),
+        profitMargin,
+        isComplete: profitabilityIsComplete,
       },
     };
   }

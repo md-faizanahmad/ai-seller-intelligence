@@ -17,7 +17,7 @@ export class AnalyticsTrendsService {
   ) {
     const { startDate, endDate } = getAnalyticsDateRange(period);
 
-    const orders = await this.prisma.order.findMany({
+    return this.prisma.order.findMany({
       where: {
         userId,
         orderStatus: OrderStatus.DELIVERED,
@@ -37,12 +37,11 @@ export class AnalyticsTrendsService {
         orderDate: 'asc',
       },
     });
-
-    return orders;
   }
 
   /**
    * Calculates daily revenue, product cost, expenses and net profit.
+   * Profit is null for a day when required revenue or cost data is missing.
    */
   async getProfitTrends(
     userId: string,
@@ -82,11 +81,7 @@ export class AnalyticsTrendsService {
 
       this.prisma.expense.findMany({
         where: {
-          sku: {
-            product: {
-              userId,
-            },
-          },
+          userId,
           ...(dateFilter && { expenseDate: dateFilter }),
         },
         select: {
@@ -100,16 +95,15 @@ export class AnalyticsTrendsService {
     const getDateKey = (date: Date) =>
       `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
-    const dailyData = new Map<
-      string,
-      {
-        date: string;
-        revenue: number;
-        productCost: number;
-        expenses: number;
-        netProfit: number;
-      }
-    >();
+    type DailyData = {
+      date: string;
+      revenue: number | null;
+      productCost: number | null;
+      expenses: number;
+      netProfit: number | null;
+    };
+
+    const dailyData = new Map<string, DailyData>();
 
     const getOrCreateDay = (date: Date) => {
       const dateKey = getDateKey(date);
@@ -130,29 +124,53 @@ export class AnalyticsTrendsService {
     for (const order of orders) {
       const day = getOrCreateDay(order.orderDate);
 
-      const revenue = Number(order.totalAmount);
-
-      const productCost = order.items.reduce(
-        (total, item) =>
-          total + Number(item.marketplaceListing.sku.costPrice) * item.quantity,
-        0,
+      const revenue = order.totalAmount;
+      const hasCompleteCost = order.items.every(
+        (item) =>
+          item.marketplaceListing?.sku.costPrice !== null &&
+          item.marketplaceListing?.sku.costPrice !== undefined,
       );
 
-      day.revenue += revenue;
-      day.productCost += productCost;
-      day.netProfit += revenue - productCost;
+      const productCost = hasCompleteCost
+        ? order.items.reduce(
+            (total, item) =>
+              total +
+              Number(item.marketplaceListing!.sku.costPrice) * item.quantity,
+            0,
+          )
+        : null;
+
+      // Preserve missing values instead of treating them as zero.
+      day.revenue =
+        day.revenue === null || revenue === null
+          ? null
+          : day.revenue + Number(revenue);
+
+      day.productCost =
+        day.productCost === null || productCost === null
+          ? null
+          : day.productCost + productCost;
+
+      day.netProfit =
+        day.netProfit === null || revenue === null || productCost === null
+          ? null
+          : day.netProfit + Number(revenue) - productCost;
     }
 
     for (const expense of expenses) {
       const day = getOrCreateDay(expense.expenseDate);
 
       day.expenses += Number(expense.amount);
-      day.netProfit -= Number(expense.amount);
+
+      if (day.netProfit !== null) {
+        day.netProfit -= Number(expense.amount);
+      }
     }
 
     // Include zero-activity dates so charts have a continuous date range.
-    const firstDate = startDate ?? [...dailyData.keys()].sort()[0];
-    const lastDate = endDate ?? [...dailyData.keys()].sort().at(-1);
+    const sortedDates = [...dailyData.keys()].sort();
+    const firstDate = startDate ?? sortedDates[0];
+    const lastDate = endDate ?? sortedDates.at(-1);
 
     if (firstDate && lastDate) {
       const currentDate = new Date(firstDate);
@@ -171,10 +189,12 @@ export class AnalyticsTrendsService {
       .sort((a, b) => a.date.localeCompare(b.date))
       .map((day) => ({
         ...day,
-        revenue: Number(day.revenue.toFixed(2)),
-        productCost: Number(day.productCost.toFixed(2)),
+        revenue: day.revenue === null ? null : Number(day.revenue.toFixed(2)),
+        productCost:
+          day.productCost === null ? null : Number(day.productCost.toFixed(2)),
         expenses: Number(day.expenses.toFixed(2)),
-        netProfit: Number(day.netProfit.toFixed(2)),
+        netProfit:
+          day.netProfit === null ? null : Number(day.netProfit.toFixed(2)),
       }));
   }
 }
