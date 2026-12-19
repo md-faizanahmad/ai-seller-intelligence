@@ -73,3 +73,5 @@ report.*.*.*.*.json
 .claude/
 .cursor/
 .devin/
+
+/backend/uploads/reports/*.csv
