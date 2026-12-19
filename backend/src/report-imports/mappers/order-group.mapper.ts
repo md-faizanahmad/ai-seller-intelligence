@@ -6,6 +6,7 @@ import {
 
 export interface GroupedOrderItem {
   sellerSku: string;
+  productName: string | null;
   quantity: number;
   unitPrice: number | null;
   lineTotal: number | null;
@@ -47,12 +48,13 @@ export class OrderGroupMapper {
 
         existing.items.push({
           sellerSku: row.sellerSku,
+          productName: row.productName,
           quantity: row.quantity,
           unitPrice: row.unitPrice,
           lineTotal,
         });
 
-        // Do not calculate partial revenue when any item price is missing.
+        // Avoid reporting incomplete order totals as complete revenue.
         existing.totalAmount =
           existing.totalAmount === null || lineTotal === null
             ? null
@@ -68,6 +70,7 @@ export class OrderGroupMapper {
         items: [
           {
             sellerSku: row.sellerSku,
+            productName: row.productName,
             quantity: row.quantity,
             unitPrice: row.unitPrice,
             lineTotal,
