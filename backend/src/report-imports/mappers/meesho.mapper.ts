@@ -11,44 +11,22 @@ export class MeeshoMapper {
 
   mapRows(rows: Record<string, string>[]): NormalizedOrderRow[] {
     return rows.map((row, index) => {
-      const externalOrderId = this.getValue(row, [
-        'sub order no',
-        'sub_order_no',
-        'sub-order-no',
-        'order id',
-        'order_id',
-        'order-id',
-      ]);
+      const externalOrderId = this.getValue(row, ['sub order no', 'order id']);
 
       const orderDateValue = this.getValue(row, [
         'order date',
-        'order_date',
-        'order-date',
         'order placed date',
       ]);
 
-      const orderStatusValue = this.getValue(row, [
-        'order status',
-        'order_status',
-        'order-status',
-        'status',
-      ]);
+      const orderStatusValue = this.getValue(row, ['order status', 'status']);
 
       const sellerSku = this.getValue(row, [
         'supplier sku',
-        'supplier_sku',
         'seller sku',
-        'seller_sku',
         'sku',
       ]);
 
-      const productName = this.getValue(row, [
-        'product name',
-        'product_name',
-        'product-name',
-        'product title',
-        'product_title',
-      ]);
+      const productName = this.getValue(row, ['product name', 'product title']);
 
       const quantityValue = this.getValue(row, [
         'quantity',
@@ -58,15 +36,11 @@ export class MeeshoMapper {
 
       const priceValue = this.getValue(row, [
         'supplier listed price',
-        'supplier_listed_price',
         'selling price',
-        'selling_price',
         'product price',
-        'product_price',
       ]);
 
       const orderDate = this.normalizedOrderMapper.parseDate(orderDateValue);
-
       const quantity = this.normalizedOrderMapper.parseQuantity(quantityValue);
 
       const unitPrice = priceValue
@@ -90,9 +64,8 @@ export class MeeshoMapper {
         orderDate,
         orderStatus:
           this.normalizedOrderMapper.normalizeStatus(orderStatusValue),
-
         sellerSku,
-        productName: productName?.trim() || null,
+        productName: this.normalizedOrderMapper.parseProductName(productName),
         quantity,
         unitPrice,
       };
@@ -100,11 +73,15 @@ export class MeeshoMapper {
   }
 
   private getValue(row: Record<string, string>, aliases: string[]): string {
+    const normalizedAliases = aliases.map((alias) =>
+      this.normalizeHeader(alias),
+    );
+
     for (const [key, value] of Object.entries(row)) {
-      const normalizedKey = key.trim().toLowerCase();
+      const normalizedKey = this.normalizeHeader(key);
 
       if (
-        aliases.includes(normalizedKey) &&
+        normalizedAliases.includes(normalizedKey) &&
         value !== undefined &&
         value !== null &&
         String(value).trim() !== ''
@@ -114,5 +91,12 @@ export class MeeshoMapper {
     }
 
     return '';
+  }
+
+  private normalizeHeader(header: string): string {
+    return header
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '');
   }
 }
