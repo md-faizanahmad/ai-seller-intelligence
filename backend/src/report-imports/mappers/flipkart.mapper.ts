@@ -9,27 +9,23 @@ export class FlipkartMapper {
   constructor(private readonly normalizedOrderMapper: NormalizedOrderMapper) {}
 
   private readonly headerMappings: Record<string, string> = {
-    'order id': 'externalOrderId',
-    order_id: 'externalOrderId',
-    'order-id': 'externalOrderId',
-    'order date': 'orderDate',
-    order_date: 'orderDate',
-    'order-date': 'orderDate',
-    'order status': 'orderStatus',
-    order_status: 'orderStatus',
+    orderid: 'externalOrderId',
+    orderdate: 'orderDate',
+    orderstatus: 'orderStatus',
     status: 'orderStatus',
-    'product name': 'productName',
-    product_name: 'productName',
-    'product-name': 'productName',
-    'seller sku': 'sellerSku',
-    seller_sku: 'sellerSku',
+
+    productname: 'productName',
+    producttitle: 'productName',
+    title: 'productName',
+
+    sellersku: 'sellerSku',
     sku: 'sellerSku',
+
     quantity: 'quantity',
     qty: 'quantity',
-    'selling price': 'unitPrice',
-    selling_price: 'unitPrice',
-    'unit price': 'unitPrice',
-    unit_price: 'unitPrice',
+
+    sellingprice: 'unitPrice',
+    unitprice: 'unitPrice',
   };
 
   mapRows(rows: Record<string, string>[]): NormalizedOrderRow[] {
@@ -47,7 +43,7 @@ export class FlipkartMapper {
         normalizedHeaders.quantity ?? '',
       );
 
-      if (!externalOrderId || !sellerSku || !orderDate || !quantity) {
+      if (!externalOrderId || !sellerSku || !orderDate || quantity === null) {
         throw new Error(`Invalid Flipkart order data at row ${index + 1}.`);
       }
 
@@ -57,7 +53,9 @@ export class FlipkartMapper {
         orderStatus: this.normalizedOrderMapper.normalizeStatus(
           normalizedHeaders.orderStatus ?? '',
         ),
-        productName: normalizedHeaders.productName?.trim() || null,
+        productName: this.normalizedOrderMapper.parseProductName(
+          normalizedHeaders.productName ?? '',
+        ),
         sellerSku,
         quantity,
         unitPrice: this.normalizedOrderMapper.parsePrice(
@@ -73,7 +71,7 @@ export class FlipkartMapper {
     const normalized: Record<string, string> = {};
 
     for (const [header, value] of Object.entries(row)) {
-      const key = header.trim().toLowerCase();
+      const key = header.toLowerCase().replace(/[^a-z0-9]/g, '');
       const mappedKey = this.headerMappings[key];
 
       if (mappedKey) {

@@ -3,22 +3,31 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 @Injectable()
 export class FlipkartOrdersValidator {
   private readonly requiredHeaderGroups = [
-    ['order id', 'order_id', 'order-id'],
-    ['order date', 'order_date', 'order-date'],
-    ['seller sku', 'seller_sku', 'sku'],
+    ['orderid'],
+    ['orderdate'],
+    ['sellersku', 'sku'],
     ['quantity', 'qty'],
-    ['order status', 'order_status', 'status'],
+    ['orderstatus', 'status'],
   ];
+
+  private normalizeHeader(header: string): string {
+    return header
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '');
+  }
 
   validate(headers: string[]): void {
     const normalizedHeaders = headers.map((header) =>
-      header.trim().toLowerCase(),
+      this.normalizeHeader(header),
     );
 
     const missingHeaders = this.requiredHeaderGroups
       .filter(
         (aliases) =>
-          !aliases.some((alias) => normalizedHeaders.includes(alias)),
+          !aliases.some((alias) =>
+            normalizedHeaders.includes(this.normalizeHeader(alias)),
+          ),
       )
       .map((aliases) => aliases.join(' OR '));
 
