@@ -91,7 +91,7 @@ export class OrderImportService {
               items: {
                 create: order.items.map((item) => ({
                   sellerSku: item.sellerSku || null,
-                  productName: null,
+                  productName: item.productName,
                   quantity: item.quantity,
                   unitPrice:
                     item.unitPrice === null
