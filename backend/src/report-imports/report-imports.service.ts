@@ -218,8 +218,17 @@ export class ReportImportsService {
       throw new NotFoundException('Report import not found.');
     }
 
-    await this.prisma.reportImport.delete({
-      where: { id },
+    await this.prisma.$transaction(async (tx) => {
+      await tx.order.deleteMany({
+        where: {
+          userId,
+          reportImportId: id,
+        },
+      });
+
+      await tx.reportImport.delete({
+        where: { id },
+      });
     });
 
     if (reportImport.storageKey) {
