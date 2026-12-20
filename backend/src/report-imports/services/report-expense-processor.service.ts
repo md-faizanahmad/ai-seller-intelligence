@@ -11,6 +11,7 @@ import { MeeshoExpenseMapper } from '../mappers/meesho-expense.mapper.js';
 import { ExpenseGroupMapper } from '../mappers/expense-group.mapper.js';
 
 import { ExpenseImportService } from './expense-import.service.js';
+import { NormalizedExpenseRow } from '../mappers/normalized-expense.mapper.js';
 
 @Injectable()
 export class ReportExpenseProcessorService {
@@ -34,7 +35,8 @@ export class ReportExpenseProcessorService {
     rows: Record<string, string>[],
     headers: string[],
   ) {
-    let normalizedExpenses;
+    // let normalizedExpenses;
+    let normalizedExpenses: NormalizedExpenseRow[];
     let successMessage: string;
 
     switch (marketplace) {

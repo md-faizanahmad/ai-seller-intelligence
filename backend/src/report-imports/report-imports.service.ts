@@ -35,6 +35,10 @@ export class ReportImportsService {
   ) {
     const extension = extname(file.originalname).toLowerCase();
 
+    if (!['.csv', '.xls', '.xlsx'].includes(extension)) {
+      throw new BadRequestException('Unsupported report file format.');
+    }
+
     const { storageKey } = await this.fileStorage.save(
       file.buffer,
       file.originalname,
@@ -52,6 +56,7 @@ export class ReportImportsService {
           storageKey,
           status: 'PROCESSING',
           processedRows: 0,
+          skippedRows: 0,
         },
       });
     } catch {
@@ -63,27 +68,24 @@ export class ReportImportsService {
     }
 
     try {
-      // Parse the uploaded file according to its extension.
       const rows =
         extension === '.csv'
           ? this.csvParser.parseFile(file.buffer)
-          : ['.xls', '.xlsx'].includes(extension)
-            ? this.excelParser.parseFile(file.buffer)
-            : null;
+          : this.excelParser.parseFile(file.buffer);
 
-      if (!rows) {
-        throw new BadRequestException('Unsupported report file format.');
+      if (!rows.length) {
+        throw new BadRequestException('The uploaded report is empty.');
       }
 
       const headers = this.reportValidator.validateHeaders(rows);
       const marketplace = dto.marketplace;
       const reportType = dto.reportType?.trim().toUpperCase();
 
-      let importResult = null;
+      let importResult: any = null;
       let successMessage = 'Report uploaded and validated successfully.';
       let processedRows = 0;
+      let skippedRows = 0;
 
-      // Delegate marketplace-specific processing to separate services.
       if (reportType === 'ORDERS') {
         const result = await this.reportOrderProcessor.process(
           userId,
@@ -95,6 +97,7 @@ export class ReportImportsService {
         importResult = result.importResult;
         successMessage = result.message;
         processedRows = result.importResult.importedOrders;
+        skippedRows = result.importResult.skippedOrders;
       } else if (reportType === 'EXPENSES') {
         const result = await this.reportExpenseProcessor.process(
           userId,
@@ -106,17 +109,20 @@ export class ReportImportsService {
         importResult = result.importResult;
         successMessage = result.message;
         processedRows = result.importResult.importedExpenses;
+        skippedRows = result.importResult.skippedExpenses;
       } else {
         throw new BadRequestException(
           `Unsupported report type "${reportType}" for marketplace "${marketplace}".`,
         );
       }
+
       const updatedImport = await this.prisma.reportImport.update({
         where: { id: reportImport.id },
         data: {
           status: 'COMPLETED',
           totalRows: rows.length,
           processedRows,
+          skippedRows,
           errorMessage: null,
         },
         select: {
@@ -127,6 +133,7 @@ export class ReportImportsService {
           status: true,
           totalRows: true,
           processedRows: true,
+          skippedRows: true,
           createdAt: true,
         },
       });
@@ -156,7 +163,6 @@ export class ReportImportsService {
     }
   }
 
-  // Return the current user's import history.
   async findAll(userId: string) {
     return this.prisma.reportImport.findMany({
       where: { userId },
@@ -168,6 +174,7 @@ export class ReportImportsService {
         status: true,
         totalRows: true,
         processedRows: true,
+        skippedRows: true,
         errorMessage: true,
         createdAt: true,
         updatedAt: true,
@@ -176,7 +183,6 @@ export class ReportImportsService {
     });
   }
 
-  // Find one import belonging to the current user.
   async findOne(userId: string, id: string) {
     const reportImport = await this.prisma.reportImport.findFirst({
       where: { id, userId },
@@ -188,6 +194,7 @@ export class ReportImportsService {
         status: true,
         totalRows: true,
         processedRows: true,
+        skippedRows: true,
         errorMessage: true,
         createdAt: true,
         updatedAt: true,
@@ -201,7 +208,6 @@ export class ReportImportsService {
     return reportImport;
   }
 
-  // Delete the import record and its stored file.
   async remove(userId: string, id: string) {
     const reportImport = await this.prisma.reportImport.findFirst({
       where: { id, userId },
@@ -224,7 +230,6 @@ export class ReportImportsService {
     };
   }
 
-  // Read the stored file and return its first ten rows.
   async findPreview(userId: string, id: string) {
     const reportImport = await this.prisma.reportImport.findFirst({
       where: { id, userId },

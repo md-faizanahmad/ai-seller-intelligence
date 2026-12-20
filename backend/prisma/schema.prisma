@@ -240,6 +240,7 @@ model ReportImport {
   status        ImportStatus @default(PENDING)
   totalRows     Int?
   processedRows Int?
+  skippedRows   Int          @default(0)
   errorMessage  String?
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
