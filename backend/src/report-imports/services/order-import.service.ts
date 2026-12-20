@@ -105,6 +105,7 @@ export class OrderImportService {
               userId: input.userId,
               marketplace: input.marketplace,
               externalOrderId: order.externalOrderId,
+              reportImportId: input.reportImportId,
               orderStatus: validation.status!,
               orderDate: order.orderDate,
               totalAmount:
