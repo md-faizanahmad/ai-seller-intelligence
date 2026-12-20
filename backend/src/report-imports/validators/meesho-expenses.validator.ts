@@ -3,14 +3,6 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 @Injectable()
 export class MeeshoExpensesValidator {
   private readonly requiredColumns = {
-    sellerSku: [
-      'supplier sku',
-      'supplier_sku',
-      'supplier-sku',
-      'seller sku',
-      'seller_sku',
-      'sku',
-    ],
     expenseType: [
       'fee type',
       'fee_type',
@@ -20,6 +12,7 @@ export class MeeshoExpensesValidator {
       'transaction-type',
       'expense type',
       'expense_type',
+      'expense-type',
     ],
     amount: [
       'amount',
@@ -28,6 +21,7 @@ export class MeeshoExpensesValidator {
       'total-amount',
       'fee amount',
       'fee_amount',
+      'fee-amount',
     ],
     expenseDate: [
       'date',
@@ -42,12 +36,15 @@ export class MeeshoExpensesValidator {
 
   validate(headers: string[]): void {
     const normalizedHeaders = new Set(
-      headers.map((header) => header.trim().toLowerCase()),
+      headers.map((header) => this.normalizeHeader(header)),
     );
 
     const missingColumns = Object.entries(this.requiredColumns)
       .filter(
-        ([, aliases]) => !aliases.some((alias) => normalizedHeaders.has(alias)),
+        ([, aliases]) =>
+          !aliases.some((alias) =>
+            normalizedHeaders.has(this.normalizeHeader(alias)),
+          ),
       )
       .map(([field]) => field);
 
@@ -56,5 +53,12 @@ export class MeeshoExpensesValidator {
         `Invalid Meesho expenses report. Missing required columns: ${missingColumns.join(', ')}.`,
       );
     }
+  }
+
+  private normalizeHeader(header: string): string {
+    return header
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '');
   }
 }
