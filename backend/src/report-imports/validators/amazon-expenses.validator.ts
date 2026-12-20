@@ -3,7 +3,6 @@ import { Injectable, BadRequestException } from '@nestjs/common';
 @Injectable()
 export class AmazonExpensesValidator {
   private readonly requiredColumns = {
-    sellerSku: ['sku', 'seller-sku', 'seller sku', 'merchant-sku'],
     type: [
       'fee-type',
       'fee type',
@@ -30,12 +29,15 @@ export class AmazonExpensesValidator {
 
   validate(headers: string[]): void {
     const normalizedHeaders = new Set(
-      headers.map((header) => header.trim().toLowerCase()),
+      headers.map((header) => this.normalizeHeader(header)),
     );
 
     const missingColumns = Object.entries(this.requiredColumns)
       .filter(
-        ([, aliases]) => !aliases.some((alias) => normalizedHeaders.has(alias)),
+        ([, aliases]) =>
+          !aliases.some((alias) =>
+            normalizedHeaders.has(this.normalizeHeader(alias)),
+          ),
       )
       .map(([field]) => field);
 
@@ -44,5 +46,12 @@ export class AmazonExpensesValidator {
         `Invalid Amazon expense report. Missing required columns: ${missingColumns.join(', ')}.`,
       );
     }
+  }
+
+  private normalizeHeader(header: string): string {
+    return header
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '');
   }
 }
