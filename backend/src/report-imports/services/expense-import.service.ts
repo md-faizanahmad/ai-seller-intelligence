@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ExpenseDirection, Marketplace, Prisma } from '@prisma/client';
+import { Marketplace, Prisma } from '@prisma/client';
 
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { GroupedExpense } from '../mappers/expense-group.mapper.js';
@@ -19,6 +19,8 @@ export interface ExpenseImportResult {
 @Injectable()
 export class ExpenseImportService {
   private readonly logger = new Logger(ExpenseImportService.name);
+
+  private readonly batchSize = 500;
 
   constructor(private readonly prisma: PrismaService) {}
 
@@ -74,42 +76,57 @@ export class ExpenseImportService {
       listingMap.set(listing.sellerSku, listing.skuId);
     }
 
-    for (const expense of input.expenses) {
-      const sellerSku = expense.sellerSku?.trim() || null;
-      const skuId = sellerSku ? (listingMap.get(sellerSku) ?? null) : null;
+    const expenseData: Prisma.ExpenseCreateManyInput[] = input.expenses.map(
+      (expense) => {
+        const sellerSku = expense.sellerSku?.trim() || null;
+        const skuId = sellerSku ? (listingMap.get(sellerSku) ?? null) : null;
 
-      // Record unmatched SKUs, but do not reject the expense.
-      if (sellerSku && !skuId) {
-        result.unmatchedSkus.push(sellerSku);
-      }
+        if (sellerSku && !skuId) {
+          result.unmatchedSkus.push(sellerSku);
+        }
 
-      try {
-        await this.prisma.expense.create({
-          data: {
-            userId: input.userId,
-            skuId,
-            marketplace: input.marketplace,
-            type: expense.type,
-            direction: expense.direction ?? ExpenseDirection.DEBIT,
-            amount: new Prisma.Decimal(expense.amount),
-            description: expense.description,
-            expenseDate: expense.expenseDate,
-          },
-        });
-
-        result.importedExpenses++;
-      } catch (error) {
-        this.logger.error(
-          `Failed to import expense for SKU ${sellerSku ?? 'N/A'}`,
-          error instanceof Error ? error.stack : String(error),
-        );
-
-        result.skippedExpenses++;
-      }
-    }
+        return {
+          userId: input.userId,
+          skuId,
+          marketplace: input.marketplace,
+          type: expense.type,
+          direction: expense.direction,
+          amount: new Prisma.Decimal(expense.amount),
+          description: expense.description,
+          expenseDate: expense.expenseDate,
+        };
+      },
+    );
 
     result.unmatchedSkus = [...new Set(result.unmatchedSkus)];
 
-    return result;
+    try {
+      // All batches run in one transaction.
+      // If any batch fails, all inserted expenses are rolled back.
+      await this.prisma.$transaction(async (tx) => {
+        for (
+          let index = 0;
+          index < expenseData.length;
+          index += this.batchSize
+        ) {
+          const batch = expenseData.slice(index, index + this.batchSize);
+
+          await tx.expense.createMany({
+            data: batch,
+          });
+        }
+      });
+
+      result.importedExpenses = expenseData.length;
+
+      return result;
+    } catch (error) {
+      this.logger.error(
+        `Failed to import ${expenseData.length} expenses for ${input.marketplace}.`,
+        error instanceof Error ? error.stack : String(error),
+      );
+
+      throw error;
+    }
   }
 }
