@@ -1,8 +1,11 @@
-import { Injectable, BadRequestException } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
+
 import {
   NormalizedExpenseMapper,
   NormalizedExpenseRow,
 } from './normalized-expense.mapper.js';
+
+type ReportRow = Record<string, string>;
 
 @Injectable()
 export class FlipkartExpenseMapper {
@@ -10,48 +13,79 @@ export class FlipkartExpenseMapper {
     private readonly normalizedExpenseMapper: NormalizedExpenseMapper,
   ) {}
 
-  mapRows(rows: Record<string, string>[]): NormalizedExpenseRow[] {
+  mapRows(rows: ReportRow[]): NormalizedExpenseRow[] {
     return rows.map((row, index) => {
-      const normalized = this.normalizedExpenseMapper.normalizeRow({
-        sellerSku: this.getValue(row, [
-          'seller sku',
-          'seller_sku',
-          'seller-sku',
-          'sku',
-        ]),
-        type: this.getValue(row, [
+      const sellerSku = this.getValue(row, [
+        'seller sku',
+        'seller_sku',
+        'seller-sku',
+        'sku',
+        'product sku',
+        'product_sku',
+      ]);
+
+      const description = this.getValue(row, [
+        'description',
+        'transaction description',
+        'transaction_description',
+        'details',
+        'fee description',
+        'fee_description',
+        'particulars',
+        'remarks',
+      ]);
+
+      const expenseType =
+        this.getValue(row, [
           'fee type',
           'fee_type',
+          'fee-type',
           'transaction type',
           'transaction_type',
+          'transaction-type',
           'expense type',
           'expense_type',
-        ]),
-        amount: this.getValue(row, [
-          'amount',
-          'total amount',
-          'total_amount',
-          'fee amount',
-          'fee_amount',
-        ]),
-        expenseDate: this.getValue(row, [
-          'date',
-          'transaction date',
-          'transaction_date',
-          'posted date',
-          'posted_date',
-        ]),
-        description: this.getValue(row, [
-          'description',
-          'transaction description',
-          'transaction_description',
-          'details',
-        ]),
+          'expense-type',
+          'charge type',
+          'charge_type',
+        ]) || description;
+
+      const amount = this.getValue(row, [
+        'amount',
+        'total amount',
+        'total_amount',
+        'total-amount',
+        'fee amount',
+        'fee_amount',
+        'fee-amount',
+        'debit',
+        'expense amount',
+        'expense_amount',
+      ]);
+
+      const expenseDate = this.getValue(row, [
+        'date',
+        'transaction date',
+        'transaction_date',
+        'transaction-date',
+        'posted date',
+        'posted_date',
+        'posted-date',
+        'settlement date',
+        'settlement_date',
+      ]);
+
+      const normalized = this.normalizedExpenseMapper.normalizeRow({
+        sellerSku,
+        type: expenseType,
+        amount,
+        expenseDate,
+        description,
       });
 
       if (!normalized) {
         throw new BadRequestException(
-          `Invalid Flipkart expense row at position ${index + 1}.`,
+          `Invalid Flipkart expense row at position ${index + 1}. Check transaction type, amount, and date.`,
         );
       }
 
@@ -59,15 +93,27 @@ export class FlipkartExpenseMapper {
     });
   }
 
-  private getValue(row: Record<string, string>, aliases: string[]): string {
-    for (const alias of aliases) {
-      const value = row[alias];
+  private getValue(row: ReportRow, aliases: string[]): string {
+    const normalizedAliases = new Set(
+      aliases.map((alias) => this.normalizeHeader(alias)),
+    );
 
-      if (value !== undefined && value.trim() !== '') {
+    for (const [header, value] of Object.entries(row)) {
+      if (
+        normalizedAliases.has(this.normalizeHeader(header)) &&
+        value?.trim()
+      ) {
         return value.trim();
       }
     }
 
     return '';
+  }
+
+  private normalizeHeader(header: string): string {
+    return header
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '');
   }
 }
