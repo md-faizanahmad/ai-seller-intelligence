@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Marketplace, Prisma } from '@prisma/client';
+import { ExpenseDirection, Marketplace, Prisma } from '@prisma/client';
 
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { GroupedExpense } from '../mappers/expense-group.mapper.js';
@@ -90,6 +90,7 @@ export class ExpenseImportService {
             skuId,
             marketplace: input.marketplace,
             type: expense.type,
+            direction: expense.direction ?? ExpenseDirection.DEBIT,
             amount: new Prisma.Decimal(expense.amount),
             description: expense.description,
             expenseDate: expense.expenseDate,
