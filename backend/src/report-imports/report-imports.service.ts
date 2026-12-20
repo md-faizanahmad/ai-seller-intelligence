@@ -92,6 +92,7 @@ export class ReportImportsService {
           marketplace,
           rows,
           headers,
+          reportImport.id,
         );
 
         importResult = result.importResult;

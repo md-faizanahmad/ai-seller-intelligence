@@ -12,6 +12,7 @@ interface ImportOrdersInput {
   userId: string;
   marketplace: Marketplace;
   orders: GroupedOrder[];
+  reportImportId: string;
 }
 
 export interface SkippedOrderDetail {

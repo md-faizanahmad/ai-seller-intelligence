@@ -32,6 +32,7 @@ export class ReportOrderProcessorService {
     marketplace: Marketplace,
     rows: Record<string, string>[],
     headers: string[],
+    reportImportId: string,
   ) {
     let normalizedRows;
     let successMessage: string;
@@ -65,6 +66,7 @@ export class ReportOrderProcessorService {
 
     const importResult = await this.orderImportService.importOrders({
       userId,
+      reportImportId,
       marketplace,
       orders: groupedOrders,
     });
