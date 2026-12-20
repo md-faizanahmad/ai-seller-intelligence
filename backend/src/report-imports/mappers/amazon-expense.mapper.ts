@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
+
 import {
   NormalizedExpenseMapper,
   NormalizedExpenseRow,
@@ -13,24 +14,38 @@ export class AmazonExpenseMapper {
   ) {}
 
   mapRows(rows: ReportRow[]): NormalizedExpenseRow[] {
-    const expenses: NormalizedExpenseRow[] = [];
-
-    for (const [index, row] of rows.entries()) {
+    return rows.map((row, index) => {
       const sellerSku = this.getValue(row, [
         'sku',
         'seller-sku',
         'seller sku',
         'merchant-sku',
+        'merchant sku',
+        'product-sku',
       ]);
 
-      const expenseType = this.getValue(row, [
-        'fee-type',
-        'fee type',
-        'transaction-type',
-        'transaction type',
-        'expense-type',
-        'expense type',
+      const description = this.getValue(row, [
+        'description',
+        'transaction-description',
+        'transaction description',
+        'details',
+        'product-description',
+        'fee-description',
+        'event-type',
       ]);
+
+      const expenseType =
+        this.getValue(row, [
+          'fee-type',
+          'fee type',
+          'transaction-type',
+          'transaction type',
+          'expense-type',
+          'expense type',
+          'amount-description',
+          'transaction-category',
+          'transaction category',
+        ]) || description;
 
       const amount = this.getValue(row, [
         'amount',
@@ -38,6 +53,9 @@ export class AmazonExpenseMapper {
         'total amount',
         'fee-amount',
         'fee amount',
+        'total',
+        'debit',
+        'expense-amount',
       ]);
 
       const expenseDate = this.getValue(row, [
@@ -46,13 +64,8 @@ export class AmazonExpenseMapper {
         'posted date',
         'transaction-date',
         'transaction date',
-      ]);
-
-      const description = this.getValue(row, [
-        'description',
-        'transaction-description',
-        'transaction description',
-        'details',
+        'posted-at',
+        'transaction-timestamp',
       ]);
 
       const expense = this.normalizedExpenseMapper.normalizeRow({
@@ -64,24 +77,36 @@ export class AmazonExpenseMapper {
       });
 
       if (!expense) {
-        throw new Error(`Invalid Amazon expense data at row ${index + 2}.`);
+        throw new BadRequestException(
+          `Invalid Amazon expense data at row ${index + 2}. Check transaction type, amount, and date.`,
+        );
       }
 
-      expenses.push(expense);
-    }
-
-    return expenses;
+      return expense;
+    });
   }
 
   private getValue(row: ReportRow, aliases: string[]): string {
-    for (const alias of aliases) {
-      const value = row[alias];
+    const normalizedAliases = new Set(
+      aliases.map((alias) => this.normalizeHeader(alias)),
+    );
 
-      if (value !== undefined && value.trim() !== '') {
+    for (const [header, value] of Object.entries(row)) {
+      if (
+        normalizedAliases.has(this.normalizeHeader(header)) &&
+        value?.trim()
+      ) {
         return value.trim();
       }
     }
 
     return '';
+  }
+
+  private normalizeHeader(header: string): string {
+    return header
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '');
   }
 }

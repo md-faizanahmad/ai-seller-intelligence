@@ -75,3 +75,4 @@ report.*.*.*.*.json
 .devin/
 
 /backend/uploads/reports/*.csv
+uploads/reports/*.cvs
