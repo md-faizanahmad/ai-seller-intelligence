@@ -44,6 +44,7 @@ enum ExpenseType {
   REFUND
   OTHER
 }
+
 enum ExpenseDirection {
   DEBIT
   CREDIT
@@ -212,6 +213,7 @@ model Expense {
   marketplace Marketplace?
   type        ExpenseType
   direction   ExpenseDirection @default(DEBIT)
+  
 
   amount      Decimal      @db.Decimal(12, 2)
   description String?

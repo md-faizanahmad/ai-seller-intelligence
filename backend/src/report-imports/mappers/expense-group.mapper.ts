@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { ExpenseType } from '@prisma/client';
+import { ExpenseDirection, ExpenseType } from '@prisma/client';
 
 import { NormalizedExpenseRow } from './normalized-expense.mapper.js';
 
 export interface GroupedExpense {
   sellerSku: string | null;
   type: ExpenseType;
+  direction: ExpenseDirection;
   amount: number;
   expenseDate: Date;
   description: string | null;
@@ -18,6 +19,7 @@ export class ExpenseGroupMapper {
     return rows.map((row) => ({
       sellerSku: row.sellerSku,
       type: row.type,
+      direction: row.direction,
       amount: this.round(row.amount),
       expenseDate: row.expenseDate,
       description: row.description,

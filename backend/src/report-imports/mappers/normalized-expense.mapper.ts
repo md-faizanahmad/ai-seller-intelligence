@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { ExpenseType } from '@prisma/client';
+import { ExpenseType, ExpenseDirection } from '@prisma/client';
 
 export interface NormalizedExpenseRow {
   sellerSku: string | null;
   type: ExpenseType;
+  direction: ExpenseDirection;
   amount: number;
   expenseDate: Date;
   description: string | null;
@@ -73,12 +74,13 @@ export class NormalizedExpenseMapper {
       return null;
     }
 
-    // Support currency symbols, thousands separators, and accounting negatives.
-    normalized = normalized
-      .replace(/[₹$€£,\s]/g, '')
-      .replace(/^\((.*)\)$/, '-$1');
+    // Support currency symbols and thousands separators.
+    normalized = normalized.replace(/[₹$€£,\s]/g, '');
 
-    // Support trailing minus notation.
+    // Support accounting negative values: (125.50).
+    normalized = normalized.replace(/^\((.*)\)$/, '-$1');
+
+    // Support trailing negative notation: 125.50-.
     if (normalized.endsWith('-')) {
       normalized = `-${normalized.slice(0, -1)}`;
     }
@@ -89,7 +91,6 @@ export class NormalizedExpenseMapper {
       return null;
     }
 
-    // Preserve the sign. Do not convert credits into expenses blindly.
     return Math.round((amount + Number.EPSILON) * 100) / 100;
   }
 
@@ -115,21 +116,30 @@ export class NormalizedExpenseMapper {
     amount: string;
     expenseDate: string;
     description?: string;
+    direction?: ExpenseDirection;
   }): NormalizedExpenseRow | null {
     const sellerSku = row.sellerSku?.trim() || null;
     const rawType = row.type.trim();
-    const type = this.normalizeType(rawType);
-    const amount = this.parseAmount(row.amount);
+    const parsedAmount = this.parseAmount(row.amount);
     const expenseDate = this.parseDate(row.expenseDate);
 
-    if (!rawType || amount === null || !expenseDate) {
+    if (!rawType || parsedAmount === null || !expenseDate) {
       return null;
     }
 
+    // Negative amounts require explicit marketplace transaction direction.
+    // Never infer DEBIT or CREDIT from the amount sign alone.
+    if (parsedAmount < 0 && !row.direction) {
+      return null;
+    }
+
+    const direction = row.direction ?? ExpenseDirection.DEBIT;
+
     return {
       sellerSku,
-      type,
-      amount,
+      type: this.normalizeType(rawType),
+      direction,
+      amount: Math.abs(parsedAmount),
       expenseDate,
       description: row.description?.trim() || rawType,
     };
