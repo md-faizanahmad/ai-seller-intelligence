@@ -3,7 +3,6 @@ import { Marketplace, Prisma } from '@prisma/client';
 
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { GroupedExpense } from '../mappers/expense-group.mapper.js';
-import { NormalizedExpenseRow } from '../mappers/normalized-expense.mapper.js';
 
 export interface ExpenseImportInput {
   userId: string;
@@ -36,25 +35,32 @@ export class ExpenseImportService {
       return result;
     }
 
+    // Only look up SKUs that are actually available.
     const sellerSkus = [
-      ...new Set(input.expenses.map((expense) => expense.sellerSku)),
+      ...new Set(
+        input.expenses
+          .map((expense) => expense.sellerSku?.trim())
+          .filter((sku): sku is string => Boolean(sku)),
+      ),
     ];
 
-    const listings = await this.prisma.marketplaceListing.findMany({
-      where: {
-        marketplace: input.marketplace,
-        sellerSku: { in: sellerSkus },
-        sku: {
-          product: {
-            userId: input.userId,
+    const listings = sellerSkus.length
+      ? await this.prisma.marketplaceListing.findMany({
+          where: {
+            marketplace: input.marketplace,
+            sellerSku: { in: sellerSkus },
+            sku: {
+              product: {
+                userId: input.userId,
+              },
+            },
           },
-        },
-      },
-      select: {
-        skuId: true,
-        sellerSku: true,
-      },
-    });
+          select: {
+            skuId: true,
+            sellerSku: true,
+          },
+        })
+      : [];
 
     const listingMap = new Map<string, string>();
 
@@ -69,12 +75,12 @@ export class ExpenseImportService {
     }
 
     for (const expense of input.expenses) {
-      const skuId = listingMap.get(expense.sellerSku);
+      const sellerSku = expense.sellerSku?.trim() || null;
+      const skuId = sellerSku ? (listingMap.get(sellerSku) ?? null) : null;
 
-      if (!skuId) {
-        result.unmatchedSkus.push(expense.sellerSku);
-        result.skippedExpenses++;
-        continue;
+      // Record unmatched SKUs, but do not reject the expense.
+      if (sellerSku && !skuId) {
+        result.unmatchedSkus.push(sellerSku);
       }
 
       try {
@@ -82,6 +88,7 @@ export class ExpenseImportService {
           data: {
             userId: input.userId,
             skuId,
+            marketplace: input.marketplace,
             type: expense.type,
             amount: new Prisma.Decimal(expense.amount),
             description: expense.description,
@@ -92,7 +99,7 @@ export class ExpenseImportService {
         result.importedExpenses++;
       } catch (error) {
         this.logger.error(
-          `Failed to import expense for SKU ${expense.sellerSku}`,
+          `Failed to import expense for SKU ${sellerSku ?? 'N/A'}`,
           error instanceof Error ? error.stack : String(error),
         );
 
