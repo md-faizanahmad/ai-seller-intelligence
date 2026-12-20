@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ExpenseType } from '@prisma/client';
 
 export interface NormalizedExpenseRow {
-  sellerSku: string;
+  sellerSku: string | null;
   type: ExpenseType;
   amount: number;
   expenseDate: Date;
@@ -12,57 +12,84 @@ export interface NormalizedExpenseRow {
 @Injectable()
 export class NormalizedExpenseMapper {
   private readonly expenseTypeMap: Record<string, ExpenseType> = {
+    // Marketplace commissions and fees
     marketplace_fee: ExpenseType.MARKETPLACE_FEE,
     commission: ExpenseType.MARKETPLACE_FEE,
     referral_fee: ExpenseType.MARKETPLACE_FEE,
+    closing_fee: ExpenseType.MARKETPLACE_FEE,
+    fba_fulfillment_fee: ExpenseType.MARKETPLACE_FEE,
+    fulfillment_fee: ExpenseType.MARKETPLACE_FEE,
 
+    // Shipping
     shipping: ExpenseType.SHIPPING,
     shipping_fee: ExpenseType.SHIPPING,
     delivery_fee: ExpenseType.SHIPPING,
+    pick_pack_fee: ExpenseType.SHIPPING,
+    reverse_shipping_fee: ExpenseType.SHIPPING,
 
+    // Packaging
     packaging: ExpenseType.PACKAGING,
     packaging_fee: ExpenseType.PACKAGING,
 
+    // Advertising
     advertising: ExpenseType.ADVERTISING,
     advertising_fee: ExpenseType.ADVERTISING,
+    sponsored_products: ExpenseType.ADVERTISING,
 
+    // Storage
     storage: ExpenseType.STORAGE,
     storage_fee: ExpenseType.STORAGE,
+    monthly_storage_fee: ExpenseType.STORAGE,
+    long_term_storage_fee: ExpenseType.STORAGE,
 
+    // Returns and RTO
     return_fee: ExpenseType.RETURN_FEE,
     customer_return_fee: ExpenseType.RETURN_FEE,
+    return_processing_fee: ExpenseType.RETURN_FEE,
 
     rto_fee: ExpenseType.RTO_FEE,
-    reverse_shipping_fee: ExpenseType.RTO_FEE,
+    rto_charges: ExpenseType.RTO_FEE,
 
+    // Refunds
     refund: ExpenseType.REFUND,
     refund_fee: ExpenseType.REFUND,
 
+    // Other
+    removal_fee: ExpenseType.OTHER,
+    other_fee: ExpenseType.OTHER,
     other: ExpenseType.OTHER,
   };
 
-  normalizeType(value: string): ExpenseType | null {
-    const normalized = value
-      .trim()
-      .toLowerCase()
-      .replace(/[\s-]+/g, '_');
+  normalizeType(value: string): ExpenseType {
+    const normalized = this.normalizeText(value);
 
-    return this.expenseTypeMap[normalized] ?? null;
+    return this.expenseTypeMap[normalized] ?? ExpenseType.OTHER;
   }
 
   parseAmount(value: string): number | null {
-    const normalized = value.trim().replace(/[₹,\s]/g, '');
+    let normalized = value.trim();
 
     if (!normalized) {
       return null;
     }
 
+    // Support currency symbols, thousands separators, and accounting negatives.
+    normalized = normalized
+      .replace(/[₹$€£,\s]/g, '')
+      .replace(/^\((.*)\)$/, '-$1');
+
+    // Support trailing minus notation.
+    if (normalized.endsWith('-')) {
+      normalized = `-${normalized.slice(0, -1)}`;
+    }
+
     const amount = Number(normalized);
 
-    if (!Number.isFinite(amount) || amount <= 0) {
+    if (!Number.isFinite(amount) || amount === 0) {
       return null;
     }
 
+    // Preserve the sign. Do not convert credits into expenses blindly.
     return Math.round((amount + Number.EPSILON) * 100) / 100;
   }
 
@@ -83,18 +110,19 @@ export class NormalizedExpenseMapper {
   }
 
   normalizeRow(row: {
-    sellerSku: string;
+    sellerSku?: string;
     type: string;
     amount: string;
     expenseDate: string;
     description?: string;
   }): NormalizedExpenseRow | null {
-    const sellerSku = row.sellerSku.trim();
-    const type = this.normalizeType(row.type);
+    const sellerSku = row.sellerSku?.trim() || null;
+    const rawType = row.type.trim();
+    const type = this.normalizeType(rawType);
     const amount = this.parseAmount(row.amount);
     const expenseDate = this.parseDate(row.expenseDate);
 
-    if (!sellerSku || !type || amount === null || !expenseDate) {
+    if (!rawType || amount === null || !expenseDate) {
       return null;
     }
 
@@ -103,7 +131,15 @@ export class NormalizedExpenseMapper {
       type,
       amount,
       expenseDate,
-      description: row.description?.trim() || null,
+      description: row.description?.trim() || rawType,
     };
+  }
+
+  private normalizeText(value: string): string {
+    return value
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '');
   }
 }
