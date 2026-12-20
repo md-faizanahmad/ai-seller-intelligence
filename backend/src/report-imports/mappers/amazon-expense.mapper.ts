@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { ExpenseDirection } from '@prisma/client';
 
 import {
   NormalizedExpenseMapper,
@@ -68,22 +69,59 @@ export class AmazonExpenseMapper {
         'transaction-timestamp',
       ]);
 
+      const directionValue = this.getValue(row, [
+        'direction',
+        'transaction-direction',
+        'transaction direction',
+        'debit-credit',
+        'debit credit',
+      ]);
+
+      const direction = this.parseDirection(directionValue);
+
+      if (directionValue && !direction) {
+        throw new BadRequestException(
+          `Invalid Amazon expense direction at row ${index + 2}.`,
+        );
+      }
+
       const expense = this.normalizedExpenseMapper.normalizeRow({
         sellerSku,
         type: expenseType,
         amount,
         expenseDate,
         description,
+        direction: direction ?? undefined,
       });
 
       if (!expense) {
         throw new BadRequestException(
-          `Invalid Amazon expense data at row ${index + 2}. Check transaction type, amount, and date.`,
+          `Invalid Amazon expense data at row ${index + 2}. Check transaction type, amount, date, and direction.`,
         );
       }
 
       return expense;
     });
+  }
+
+  private parseDirection(value: string): ExpenseDirection | null {
+    const normalized = value.trim().toLowerCase();
+
+    if (!normalized) {
+      return null;
+    }
+
+    if (['debit', 'charge', 'charged', 'fee'].includes(normalized)) {
+      return ExpenseDirection.DEBIT;
+    }
+
+    if (
+      ['credit', 'reimbursement', 'reimbursed', 'reversal'].includes(normalized)
+    ) {
+      return ExpenseDirection.CREDIT;
+    }
+
+    return null;
   }
 
   private getValue(row: ReportRow, aliases: string[]): string {
