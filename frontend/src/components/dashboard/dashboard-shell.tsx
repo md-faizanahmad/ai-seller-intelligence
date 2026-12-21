@@ -28,21 +28,21 @@ const navigation = [
     href: '/products',
     icon: Package,
   },
-  {
-    label: 'Listings',
-    href: '/listings',
-    icon: Boxes,
-  },
+  // {
+  //   label: 'Listings',
+  //   href: '/listings',
+  //   icon: Boxes,
+  // },
   {
     label: 'Orders',
     href: '/orders',
     icon: ShoppingCart,
   },
-  {
-    label: 'Expenses',
-    href: '/expenses',
-    icon: Receipt,
-  },
+  // {
+  //   label: 'Expenses',
+  //   href: '/expenses',
+  //   icon: Receipt,
+  // },
   {
     label: 'Analytics',
     href: '/analytics',
