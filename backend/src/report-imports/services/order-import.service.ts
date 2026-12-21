@@ -1,38 +1,22 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Marketplace, Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { GroupedOrder } from '../mappers/order-group.mapper.js';
 import {
-  OrderImportValidator,
-  OrderValidationError,
-} from './order-import.validator.js';
-
-interface ImportOrdersInput {
-  userId: string;
-  marketplace: Marketplace;
-  orders: GroupedOrder[];
-  reportImportId: string;
-}
-
-export interface SkippedOrderDetail {
-  externalOrderId: string;
-  reason: OrderValidationError | 'DATABASE_ERROR';
-}
-
-export interface ImportOrdersResult {
-  importedOrders: number;
-  importedItems: number;
-  skippedOrders: number;
-  duplicateOrders: string[];
-  skippedOrderDetails: SkippedOrderDetail[];
-}
+  ImportOrdersInput,
+  ImportOrdersResult,
+} from '../types/order-import.types.js';
+import { OrderImportProductService } from './order-import-product.service.js';
+import { OrderImportValidator } from './order-import.validator.js';
 
 @Injectable()
 export class OrderImportService {
   private readonly logger = new Logger(OrderImportService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly productService: OrderImportProductService,
+  ) {}
 
   async importOrders(input: ImportOrdersInput): Promise<ImportOrdersResult> {
     const result: ImportOrdersResult = {
@@ -79,7 +63,7 @@ export class OrderImportService {
           // Discover or create products before creating their order items.
           const items = await Promise.all(
             order.items.map(async (item) => {
-              const productId = await this.findOrCreateProduct(
+              const productId = await this.productService.findOrCreateProduct(
                 tx,
                 input.userId,
                 input.marketplace,
@@ -150,76 +134,5 @@ export class OrderImportService {
     }
 
     return result;
-  }
-
-  /**
-   * Reuse an existing product or create one from marketplace report data.
-   * Internal SKU and MarketplaceListing records are deliberately optional.
-   */
-  private async findOrCreateProduct(
-    tx: Prisma.TransactionClient,
-    userId: string,
-    marketplace: Marketplace,
-    sellerSku: string,
-    productName: string | null,
-  ): Promise<string | null> {
-    const normalizedSku = sellerSku?.trim() || null;
-    const normalizedName = productName?.trim() || null;
-
-    // Without either identifier, the order item remains unlinked.
-    if (!normalizedSku && !normalizedName) {
-      return null;
-    }
-
-    if (normalizedSku) {
-      // The composite unique key prevents duplicate marketplace products.
-      const product = await tx.product.upsert({
-        where: {
-          userId_sourceMarketplace_sourceSellerSku: {
-            userId,
-            sourceMarketplace: marketplace,
-            sourceSellerSku: normalizedSku,
-          },
-        },
-        create: {
-          userId,
-          name: normalizedName,
-          sourceMarketplace: marketplace,
-          sourceSellerSku: normalizedSku,
-        },
-        // Preserve an existing product name when the report has no name.
-        update: normalizedName ? { name: normalizedName } : {},
-        select: { id: true },
-      });
-
-      return product.id;
-    }
-
-    // Without a seller SKU, use an exact marketplace + product-name match.
-    const existingProduct = await tx.product.findFirst({
-      where: {
-        userId,
-        sourceMarketplace: marketplace,
-        sourceSellerSku: null,
-        name: normalizedName,
-      },
-      select: { id: true },
-    });
-
-    if (existingProduct) {
-      return existingProduct.id;
-    }
-
-    const product = await tx.product.create({
-      data: {
-        userId,
-        name: normalizedName,
-        sourceMarketplace: marketplace,
-        sourceSellerSku: null,
-      },
-      select: { id: true },
-    });
-
-    return product.id;
   }
 }

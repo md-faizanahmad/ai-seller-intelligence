@@ -35,6 +35,7 @@ import { OrderImportService } from './services/order-import.service.js';
 import { ExpenseImportService } from './services/expense-import.service.js';
 import { ReportOrderProcessorService } from './services/report-order-processor.service.js';
 import { ReportExpenseProcessorService } from './services/report-expense-processor.service.js';
+import { OrderImportProductService } from './services/order-import-product.service.js';
 
 @Module({
   imports: [PrismaModule],
@@ -44,6 +45,7 @@ import { ReportExpenseProcessorService } from './services/report-expense-process
 
     // Import services
     OrderImportService,
+    OrderImportProductService,
     ExpenseImportService,
     ReportOrderProcessorService,
     ReportExpenseProcessorService,
