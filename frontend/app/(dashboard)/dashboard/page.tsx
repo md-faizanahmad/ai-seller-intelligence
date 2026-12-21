@@ -20,7 +20,7 @@ import { MarketplacePerformanceChart } from '@/features/dashboard/components/mar
 import { TopProductsTable } from '@/features/dashboard/components/top-products-table';
 import { ExpenseBreakdownChart } from '@/features/dashboard/components/expense-breakdown-chart';
 
-const periods: { label: string; value: AnalyticsPeriod }[] = [
+export const periods: { label: string; value: AnalyticsPeriod }[] = [
   { label: 'Today', value: 'today' },
   { label: '7 Days', value: '7d' },
   { label: '30 Days', value: '30d' },

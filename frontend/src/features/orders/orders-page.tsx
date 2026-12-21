@@ -5,7 +5,6 @@ import { useQuery } from '@tanstack/react-query';
 import {
   Search,
   ShoppingBag,
-  Package,
   ChevronLeft,
   ChevronRight,
   RefreshCw,
@@ -96,7 +95,7 @@ export function OrdersPage() {
     placeholderData: (previousData) => previousData,
   });
 
-  const orders = data?.data ?? [];
+  const orders = useMemo(() => data?.data ?? [], [data?.data]);
   const pagination = data?.pagination;
 
   // Search is limited to the currently fetched page.
