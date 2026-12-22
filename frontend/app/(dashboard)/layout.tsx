@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 import { ProtectedRoute } from '@/features/auth/components/protected-route';
-import { DashboardShell } from '@/components/dashboard/dashboard-shell';
+import { DashboardShell } from '@/features/dashboard/components/dashboard-shell';
 
 interface DashboardLayoutProps {
   children: ReactNode;
