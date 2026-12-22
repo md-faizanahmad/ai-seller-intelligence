@@ -5,6 +5,7 @@ import {
   AnalyticsPeriod,
   getAnalyticsOverview,
 } from '../services/analytics.service';
+import MetricCard from './MetricCard';
 
 function currency(value: number | string | null | undefined) {
   return new Intl.NumberFormat('en-IN', {
@@ -16,30 +17,6 @@ function currency(value: number | string | null | undefined) {
 
 function number(value: number | undefined) {
   return new Intl.NumberFormat('en-IN').format(value ?? 0);
-}
-
-function MetricCard({
-  title,
-  value,
-  description,
-}: {
-  title: string;
-  value: string;
-  description?: string;
-}) {
-  return (
-    <div className="bg-white p-5 shadow-sm dark:bg-gray-900">
-      <p className="text-sm text-gray-500 dark:text-gray-400">{title}</p>
-      <p className="mt-2 text-2xl font-semibold text-gray-900 dark:text-white">
-        {value}
-      </p>
-      {description && (
-        <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-          {description}
-        </p>
-      )}
-    </div>
-  );
 }
 
 export function AnalyticsOverview({ period }: { period: AnalyticsPeriod }) {

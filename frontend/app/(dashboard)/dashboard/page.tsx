@@ -8,11 +8,15 @@ import {
   RefreshCw,
 } from 'lucide-react';
 
+import React from 'react';
+
 import { useDashboardOverview } from '@/features/dashboard/hooks/use-dashboard-overview';
 import type { AnalyticsPeriod } from '@/features/dashboard/services/dashboard.service';
 
-import React from 'react';
-import { Button } from '../../../components/ui/button';
+import MetricCard from '@/features/analytics/components/MetricCard';
+
+import { Button } from '@/components/ui/button';
+
 import { SalesTrendsChart } from '@/features/dashboard/components/sales-trends-chart';
 import { ProfitTrendsChart } from '@/features/dashboard/components/profit-trends-chart';
 import { OrderStatusChart } from '@/features/dashboard/components/order-status-chart';
@@ -35,43 +39,17 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
   maximumFractionDigits: 0,
 });
 
+const numberFormatter = new Intl.NumberFormat('en-IN');
+
 export default function DashboardPage() {
   const [period, setPeriod] = React.useState<AnalyticsPeriod>('30d');
 
   const { data, isPending, isError, error, refetch, isFetching } =
     useDashboardOverview(period);
 
-  const metrics = data
-    ? [
-        {
-          title: 'Total Revenue',
-          value: currencyFormatter.format(data.sales.totalRevenue),
-          description: 'Revenue from delivered orders',
-          icon: IndianRupee,
-        },
-        {
-          title: 'Total Orders',
-          value: data.sales.totalOrders.toLocaleString('en-IN'),
-          description: 'Orders in selected period',
-          icon: ShoppingCart,
-        },
-        {
-          title: 'Units Sold',
-          value: data.sales.unitsSold.toLocaleString('en-IN'),
-          description: 'Units from delivered orders',
-          icon: Boxes,
-        },
-        {
-          title: 'Net Profit',
-          value: currencyFormatter.format(data.profitability.netProfit),
-          description: `${data.profitability.profitMargin}% profit margin`,
-          icon: TrendingUp,
-        },
-      ]
-    : [];
-
   return (
     <div className="space-y-8">
+      {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
@@ -110,6 +88,7 @@ export default function DashboardPage() {
         </div>
       </div>
 
+      {/* Error State */}
       {isError && (
         <div className="flex flex-col gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-destructive">
@@ -122,44 +101,51 @@ export default function DashboardPage() {
         </div>
       )}
 
+      {/* Overview Metrics */}
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {isPending
-          ? Array.from({ length: 4 }).map((_, index) => (
-              <div
-                key={index}
-                className="h-36 animate-pulse rounded-xl border bg-muted/50"
-              />
-            ))
-          : metrics.map((metric) => {
-              const Icon = metric.icon;
+        {isPending ? (
+          Array.from({ length: 4 }).map((_, index) => (
+            <div
+              key={index}
+              className="h-36 animate-pulse rounded-xl border bg-muted/50"
+            />
+          ))
+        ) : data ? (
+          <>
+            <MetricCard
+              title="Total Revenue"
+              value={Number(data.sales.totalRevenue ?? 0)}
+              prefix="₹"
+              description="Revenue from delivered orders"
+              icon={IndianRupee}
+            />
 
-              return (
-                <div
-                  key={metric.title}
-                  className="rounded-xl border bg-background p-5 shadow-sm"
-                >
-                  <div className="flex items-center justify-between">
-                    <p className="text-sm font-medium text-muted-foreground">
-                      {metric.title}
-                    </p>
+            <MetricCard
+              title="Total Orders"
+              value={Number(data.sales.totalOrders ?? 0)}
+              description="Orders in selected period"
+              icon={ShoppingCart}
+            />
 
-                    <div className="rounded-lg bg-muted p-2">
-                      <Icon className="size-4 text-muted-foreground" />
-                    </div>
-                  </div>
+            <MetricCard
+              title="Units Sold"
+              value={Number(data.sales.unitsSold ?? 0)}
+              description="Units from delivered orders"
+              icon={Boxes}
+            />
 
-                  <p className="mt-4 text-2xl font-bold tracking-tight">
-                    {metric.value}
-                  </p>
-
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {metric.description}
-                  </p>
-                </div>
-              );
-            })}
+            <MetricCard
+              title="Net Profit"
+              value={Number(data.profitability.netProfit ?? 0)}
+              prefix="₹"
+              description={`${data.profitability.profitMargin}% profit margin`}
+              icon={TrendingUp}
+            />
+          </>
+        ) : null}
       </section>
 
+      {/* Order Status & Profitability */}
       {data && (
         <section className="grid gap-4 md:grid-cols-2">
           <div className="rounded-xl border bg-background p-5 shadow-sm">
@@ -172,7 +158,7 @@ export default function DashboardPage() {
                     {status}
                   </p>
                   <p className="mt-1 text-xl font-semibold">
-                    {count.toLocaleString('en-IN')}
+                    {numberFormatter.format(count)}
                   </p>
                 </div>
               ))}
@@ -208,6 +194,7 @@ export default function DashboardPage() {
         </section>
       )}
 
+      {/* Sales & Profit Trends */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <section className="rounded-xl border bg-card p-5">
           <div className="mb-5">
@@ -232,6 +219,7 @@ export default function DashboardPage() {
         </section>
       </div>
 
+      {/* Order Status Chart */}
       <section className="rounded-xl border bg-card p-5">
         <div className="mb-5">
           <h2 className="text-lg font-semibold">Order Status</h2>
@@ -243,6 +231,7 @@ export default function DashboardPage() {
         <OrderStatusChart period={period} />
       </section>
 
+      {/* Marketplace Performance */}
       <section className="rounded-xl border bg-card p-5">
         <div className="mb-5">
           <h2 className="text-lg font-semibold">Marketplace Performance</h2>
@@ -254,6 +243,7 @@ export default function DashboardPage() {
         <MarketplacePerformanceChart period={period} />
       </section>
 
+      {/* Top Products */}
       <section className="rounded-xl border bg-card p-5">
         <div className="mb-5">
           <h2 className="text-lg font-semibold">Top Products</h2>
@@ -265,6 +255,7 @@ export default function DashboardPage() {
         <TopProductsTable period={period} />
       </section>
 
+      {/* Expense Breakdown */}
       <section className="rounded-xl border bg-card p-5">
         <div className="mb-5">
           <h2 className="text-lg font-semibold">Expense Breakdown</h2>
