@@ -1,3 +1,4 @@
+import AnimatedNumber from '@/components/ui/AnimatedNumber';
 import { useDashboardOverview } from '@/features/dashboard/hooks/use-dashboard-overview';
 
 type DashboardData = NonNullable<
@@ -14,7 +15,7 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
   maximumFractionDigits: 0,
 });
 
-const numberFormatter = new Intl.NumberFormat('en-IN');
+// const numberFormatter = new Intl.NumberFormat('en-IN');
 
 export function DashboardFinancialSummary({
   data,
@@ -31,9 +32,18 @@ export function DashboardFinancialSummary({
               <p className="text-sm capitalize text-muted-foreground">
                 {status}
               </p>
-
+              {/* 
               <p className="mt-1 text-xl font-semibold">
                 {numberFormatter.format(count)}
+              </p> */}
+              <p className="mt-1 text-xl font-semibold tabular-nums">
+                {/* <AnimatedNumber value={count} /> */}
+                <AnimatedNumber
+                  value={Number(count)}
+                  duration={1800}
+                  locale="en-IN"
+                  className="tabular-nums"
+                />
               </p>
             </div>
           ))}
