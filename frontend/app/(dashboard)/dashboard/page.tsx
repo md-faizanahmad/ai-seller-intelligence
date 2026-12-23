@@ -1,12 +1,9 @@
 'use client';
 
 import React from 'react';
-
 import { Button } from '@/components/ui/button';
-
 import { useDashboardOverview } from '@/features/dashboard/hooks/use-dashboard-overview';
 import type { AnalyticsPeriod } from '@/features/dashboard/services/dashboard.service';
-
 import { DashboardHeader } from '@/features/dashboard/components/dashboard-header';
 import { DashboardMetrics } from '@/features/dashboard/components/dashboard-metrics';
 import { DashboardFinancialSummary } from '@/features/dashboard/components/dashboard-financial-summary';
@@ -41,7 +38,7 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* Overview Metrics */}
+      {/* Overview Metrics  */}
       <DashboardMetrics data={data} isPending={isPending} />
 
       {/* Financial Summary */}
