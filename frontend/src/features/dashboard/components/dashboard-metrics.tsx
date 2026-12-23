@@ -56,7 +56,8 @@ export function DashboardMetrics({ data, isPending }: DashboardMetricsProps) {
         title="Net Profit"
         value={Number(data.profitability.netProfit ?? 0)}
         prefix="₹"
-        description={`${data.profitability.profitMargin}% profit margin`}
+        // description={`${data.profitability.profitMargin}% profit margin`}
+        description={`${Number(data.profitability.profitMargin ?? 0).toFixed(2)}% profit margin`}
         icon={TrendingUp}
       />
     </section>
