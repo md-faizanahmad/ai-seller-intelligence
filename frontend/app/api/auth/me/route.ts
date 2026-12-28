@@ -20,16 +20,13 @@ export async function GET() {
   }
 
   try {
-    const response = await fetch(
-      `${API_BASE_URL.replace(/\/$/, '')}/auth/profile`,
-      {
-        method: 'GET',
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-        cache: 'no-store',
+    const response = await fetch(`${API_BASE_URL.replace(/\/$/, '')}/auth/me`, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${token}`,
       },
-    );
+      cache: 'no-store',
+    });
 
     const data: unknown = await response.json().catch(() => null);
 
