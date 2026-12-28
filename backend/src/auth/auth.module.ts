@@ -13,12 +13,11 @@ import { AuthController } from './auth.controller.js';
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
         secret: configService.getOrThrow<string>('JWT_SECRET'),
-        // signOptions: {
-        //   expiresIn: '15m',
-        // },
-        //tempo for development
         signOptions: {
-          expiresIn: '7d',
+          expiresIn: configService.get<string>(
+            'JWT_EXPIRES_IN',
+            '7d',
+          ) as `${number}${'s' | 'm' | 'h' | 'd'}`,
         },
       }),
     }),
