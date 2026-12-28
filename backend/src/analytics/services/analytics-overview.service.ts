@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Marketplace, OrderStatus } from '@prisma/client';
+import { OrderStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { AnalyticsQueryDto } from '../dto/analytics-query.dto.js';
 import { getAnalyticsDateRange } from '../utils/analytics-date-range.util.js';
@@ -15,7 +15,24 @@ export class AnalyticsOverviewService {
     const { startDate, endDate } = getAnalyticsDateRange(period);
 
     const orderDateFilter =
-      startDate && endDate ? { gte: startDate, lte: endDate } : undefined;
+      startDate && endDate
+        ? {
+            gte: startDate,
+            lte: endDate,
+          }
+        : undefined;
+
+    const orderWhere: Prisma.OrderWhereInput = {
+      userId,
+      ...(orderDateFilter && {
+        orderDate: orderDateFilter,
+      }),
+    };
+
+    const deliveredOrderWhere: Prisma.OrderWhereInput = {
+      ...orderWhere,
+      orderStatus: OrderStatus.DELIVERED,
+    };
 
     const [
       totalOrders,
@@ -25,111 +42,62 @@ export class AnalyticsOverviewService {
       rtoOrders,
       deliveredRevenue,
       deliveredItems,
-      expenses,
     ] = await Promise.all([
       this.prisma.order.count({
-        where: {
-          userId,
-          ...(orderDateFilter && { orderDate: orderDateFilter }),
-        },
+        where: orderWhere,
+      }),
+
+      this.prisma.order.count({
+        where: deliveredOrderWhere,
       }),
 
       this.prisma.order.count({
         where: {
-          userId,
-          orderStatus: OrderStatus.DELIVERED,
-          ...(orderDateFilter && { orderDate: orderDateFilter }),
-        },
-      }),
-
-      this.prisma.order.count({
-        where: {
-          userId,
+          ...orderWhere,
           orderStatus: OrderStatus.CANCELLED,
-          ...(orderDateFilter && { orderDate: orderDateFilter }),
         },
       }),
 
       this.prisma.order.count({
         where: {
-          userId,
+          ...orderWhere,
           orderStatus: OrderStatus.RETURNED,
-          ...(orderDateFilter && { orderDate: orderDateFilter }),
         },
       }),
 
       this.prisma.order.count({
         where: {
-          userId,
+          ...orderWhere,
           orderStatus: {
             in: [OrderStatus.RTO, OrderStatus.RTO_INITIATED],
           },
-          ...(orderDateFilter && { orderDate: orderDateFilter }),
         },
       }),
 
       this.prisma.order.aggregate({
-        where: {
-          userId,
-          orderStatus: OrderStatus.DELIVERED,
-          ...(orderDateFilter && { orderDate: orderDateFilter }),
+        where: deliveredOrderWhere,
+        _sum: {
+          totalAmount: true,
         },
-        _sum: { totalAmount: true },
-        _count: { totalAmount: true },
+        _count: {
+          totalAmount: true,
+        },
       }),
 
       this.prisma.orderItem.findMany({
         where: {
-          order: {
-            userId,
-            orderStatus: OrderStatus.DELIVERED,
-            ...(orderDateFilter && { orderDate: orderDateFilter }),
-          },
+          order: deliveredOrderWhere,
         },
         select: {
           quantity: true,
-          sellerSku: true,
-          marketplaceListing: {
-            select: {
-              sku: {
-                select: {
-                  costPrice: true,
-                },
-              },
-            },
-          },
-          product: {
-            select: {
-              skus: {
-                select: {
-                  costPrice: true,
-                },
-              },
-            },
-          },
-          order: {
-            select: {
-              marketplace: true,
-            },
-          },
         },
-      }),
-
-      this.prisma.expense.aggregate({
-        where: {
-          userId,
-          ...(orderDateFilter && {
-            expenseDate: orderDateFilter,
-          }),
-        },
-        _sum: { amount: true },
       }),
     ]);
 
     const revenueIsComplete =
       deliveredRevenue._count.totalAmount === deliveredOrders;
 
-    const revenue = revenueIsComplete
+    const totalRevenue = revenueIsComplete
       ? Number(deliveredRevenue._sum.totalAmount ?? 0)
       : null;
 
@@ -138,128 +106,36 @@ export class AnalyticsOverviewService {
       0,
     );
 
-    // Find marketplace listings for items without a directly linked listing.
-    const missingListingItems = deliveredItems.filter(
-      (item) =>
-        item.marketplaceListing?.sku.costPrice == null && item.sellerSku,
-    );
-
-    const sellerSkus = [
-      ...new Set(missingListingItems.map((item) => item.sellerSku!)),
-    ];
-
-    const marketplaces = [
-      ...new Set(missingListingItems.map((item) => item.order.marketplace)),
-    ];
-
-    const fallbackListings =
-      sellerSkus.length > 0 && marketplaces.length > 0
-        ? await this.prisma.marketplaceListing.findMany({
-            where: {
-              sellerSku: { in: sellerSkus },
-              marketplace: { in: marketplaces },
-              sku: {
-                product: {
-                  userId,
-                },
-              },
-            },
-            select: {
-              sellerSku: true,
-              marketplace: true,
-              sku: {
-                select: {
-                  costPrice: true,
-                },
-              },
-            },
-          })
-        : [];
-
-    const listingCostMap = new Map<string, number>();
-
-    for (const listing of fallbackListings) {
-      const key = `${listing.marketplace}:${listing.sellerSku}`;
-
-      if (listing.sku.costPrice !== null) {
-        listingCostMap.set(key, Number(listing.sku.costPrice));
-      }
-    }
-
-    let productCost = 0;
-    let productCostIsComplete = true;
-
-    for (const item of deliveredItems) {
-      // Priority 1: Direct marketplace listing cost.
-      let costPrice = item.marketplaceListing?.sku.costPrice
-        ? Number(item.marketplaceListing.sku.costPrice)
-        : null;
-
-      // Priority 2: Match using marketplace and seller SKU.
-      if (costPrice == null && item.sellerSku) {
-        const key = `${item.order.marketplace}:${item.sellerSku}`;
-        const fallbackCost = listingCostMap.get(key);
-
-        if (fallbackCost !== undefined) {
-          costPrice = fallbackCost;
-        }
-      }
-
-      // Priority 3: Use product SKU only when exactly one SKU has a cost.
-      if (costPrice == null && item.product) {
-        const validCosts = item.product.skus
-          .filter((sku) => sku.costPrice !== null)
-          .map((sku) => Number(sku.costPrice));
-
-        if (validCosts.length === 1) {
-          costPrice = validCosts[0]!;
-        }
-      }
-
-      if (costPrice == null) {
-        productCostIsComplete = false;
-        continue;
-      }
-
-      productCost += Number(costPrice) * item.quantity;
-    }
-
-    const finalProductCost = productCostIsComplete ? productCost : null;
-
-    const totalExpenses = Number(expenses._sum.amount ?? 0);
-
-    const profitabilityIsComplete =
-      revenue !== null && finalProductCost !== null;
-
-    const netProfit = profitabilityIsComplete
-      ? revenue - finalProductCost - totalExpenses
-      : null;
-
-    const profitMargin =
-      netProfit !== null && revenue !== null && revenue > 0
-        ? Number(((netProfit / revenue) * 100).toFixed(2))
-        : null;
+    // Product cost and expenses are not available in the current schema.
+    // Do not calculate or assume profitability without reliable cost data.
+    const productCost: number | null = null;
+    const totalExpenses: number | null = null;
+    const netProfit: number | null = null;
+    const profitMargin: number | null = null;
 
     return {
       sales: {
-        totalRevenue: revenue,
+        totalRevenue,
         totalOrders,
         unitsSold,
       },
+
       orderStatus: {
         delivered: deliveredOrders,
         cancelled: cancelledOrders,
         returned: returnedOrders,
         rto: rtoOrders,
       },
+
       expenses: {
         total: totalExpenses,
       },
+
       profitability: {
-        productCost: finalProductCost,
+        productCost,
         netProfit,
         profitMargin,
-        isComplete: profitabilityIsComplete,
+        isComplete: false,
       },
     };
   }
