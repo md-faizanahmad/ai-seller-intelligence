@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, BadRequestException } from '@nestjs/common';
 import {
   NormalizedOrderRow,
   NormalizedOrderStatus,
@@ -35,13 +35,13 @@ export class OrderGroupMapper {
 
       if (existing) {
         if (existing.orderDate.getTime() !== row.orderDate.getTime()) {
-          throw new Error(
+          throw new BadRequestException(
             `Inconsistent order date for order ${row.externalOrderId}.`,
           );
         }
 
         if (existing.orderStatus !== row.orderStatus) {
-          throw new Error(
+          throw new BadRequestException(
             `Inconsistent order status for order ${row.externalOrderId}.`,
           );
         }
@@ -54,7 +54,6 @@ export class OrderGroupMapper {
           lineTotal,
         });
 
-        // Avoid reporting incomplete order totals as complete revenue.
         existing.totalAmount =
           existing.totalAmount === null || lineTotal === null
             ? null
