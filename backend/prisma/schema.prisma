@@ -1,3 +1,7 @@
+// Seller Platform - Dynamic CSV Ingestion Schema
+// Original CSV data and headers must remain unchanged.
+// Internal UUIDs identify database records, not seller-facing SKUs.
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -6,171 +10,12 @@ datasource db {
   provider = "postgresql"
 }
 
-model User {
-  id           String         @id @default(uuid()) @db.Uuid
-  name         String
-  email        String         @unique
-  createdAt    DateTime       @default(now())
-  updatedAt    DateTime       @updatedAt
-  passwordHash String
-  Expense      Expense[]
-  orders       Order[]
-  products     Product[]
-  imports      ReportImport[]
-}
-
-model Product {
-  id                String       @id @default(uuid()) @db.Uuid
-  userId            String       @db.Uuid
-  name              String?
-  description       String?
-  createdAt         DateTime     @default(now())
-  updatedAt         DateTime     @updatedAt
-  sourceMarketplace Marketplace?
-  sourceSellerSku   String?
-  orderItems        OrderItem[]
-  user              User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  skus              SKU[]
-
-  @@unique([userId, sourceMarketplace, sourceSellerSku])
-  @@index([userId])
-  @@index([sourceMarketplace, sourceSellerSku])
-}
-
-model SKU {
-  id                 String               @id @default(uuid()) @db.Uuid
-  productId          String               @db.Uuid
-  skuCode            String
-  costPrice          Decimal?             @db.Decimal(12, 2)
-  createdAt          DateTime             @default(now())
-  updatedAt          DateTime             @updatedAt
-  Expense            Expense[]
-  Inventory          Inventory?
-  MarketplaceListing MarketplaceListing[]
-  product            Product              @relation(fields: [productId], references: [id], onDelete: Cascade)
-
-  @@unique([productId, skuCode])
-  @@index([skuCode])
-}
-
-model Order {
-  id              String        @id @default(uuid()) @db.Uuid
-  userId          String        @db.Uuid
-  marketplace     Marketplace
-  externalOrderId String
-  orderStatus     OrderStatus   @default(PENDING)
-  orderDate       DateTime
-  totalAmount     Decimal?      @db.Decimal(12, 2)
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
-  reportImportId  String?       @db.Uuid
-  reportImport    ReportImport? @relation(fields: [reportImportId], references: [id])
-  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  items           OrderItem[]
-
-  @@unique([userId, marketplace, externalOrderId])
-  @@index([userId, orderDate])
-  @@index([marketplace, orderStatus])
-  @@index([reportImportId])
-}
-
-model OrderItem {
-  id                   String              @id @default(uuid()) @db.Uuid
-  orderId              String              @db.Uuid
-  quantity             Int
-  unitPrice            Decimal?            @db.Decimal(12, 2)
-  createdAt            DateTime            @default(now())
-  marketplaceListingId String?             @db.Uuid
-  productId            String?             @db.Uuid
-  productName          String?
-  sellerSku            String?
-  MarketplaceListing   MarketplaceListing? @relation(fields: [marketplaceListingId], references: [id])
-  order                Order               @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  product              Product?            @relation(fields: [productId], references: [id])
-
-  @@index([orderId])
-  @@index([productId])
-  @@index([sellerSku])
-  @@index([marketplaceListingId])
-}
-
-model ReportImport {
-  id            String       @id @default(uuid()) @db.Uuid
-  userId        String       @db.Uuid
-  marketplace   Marketplace
-  fileName      String
-  status        ImportStatus @default(PENDING)
-  errorMessage  String?
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
-  processedRows Int?
-  reportType    String?
-  storageKey    String?
-  totalRows     Int?
-  skippedRows   Int          @default(0)
-  orders        Order[]
-  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId, createdAt])
-  @@index([marketplace, status])
-}
-
-model Expense {
-  id          String           @id @db.Uuid
-  skuId       String?          @db.Uuid
-  type        ExpenseType
-  amount      Decimal          @db.Decimal(12, 2)
-  description String?
-  expenseDate DateTime
-  createdAt   DateTime         @default(now())
-  marketplace Marketplace?
-  userId      String           @db.Uuid
-  direction   ExpenseDirection @default(DEBIT)
-  SKU         SKU?             @relation(fields: [skuId], references: [id])
-  User        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([marketplace, expenseDate])
-  @@index([skuId, expenseDate])
-  @@index([type, expenseDate])
-  @@index([userId, expenseDate])
-}
-
-model Inventory {
-  id                String   @id @db.Uuid
-  skuId             String   @unique @db.Uuid
-  quantity          Int      @default(0)
-  lowStockThreshold Int      @default(5)
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime
-  SKU               SKU      @relation(fields: [skuId], references: [id], onDelete: Cascade)
-
-  @@index([quantity])
-}
-
-model MarketplaceListing {
-  id                   String        @id @db.Uuid
-  skuId                String        @db.Uuid
-  marketplace          Marketplace
-  sellerSku            String
-  externalListingId    String?
-  marketplaceProductId String?
-  sellingPrice         Decimal?      @db.Decimal(12, 2)
-  status               ListingStatus @default(ACTIVE)
-  createdAt            DateTime      @default(now())
-  updatedAt            DateTime
-  SKU                  SKU           @relation(fields: [skuId], references: [id], onDelete: Cascade)
-  OrderItem            OrderItem[]
-
-  @@unique([skuId, marketplace])
-  @@index([externalListingId])
-  @@index([marketplace, sellerSku])
-}
-
 enum Marketplace {
   AMAZON
   FLIPKART
   MEESHO
   OTHER
+  UNKNOWN
 }
 
 enum OrderStatus {
@@ -179,10 +24,10 @@ enum OrderStatus {
   SHIPPED
   DELIVERED
   CANCELLED
-  RETURNED
-  RTO
   RETURN_REQUESTED
+  RETURNED
   RTO_INITIATED
+  RTO
 }
 
 enum ImportStatus {
@@ -192,25 +37,138 @@ enum ImportStatus {
   FAILED
 }
 
-enum ExpenseDirection {
-  DEBIT
-  CREDIT
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  name         String
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  products Product[]
+  orders   Order[]
+  imports  ReportImport[]
 }
 
-enum ExpenseType {
-  MARKETPLACE_FEE
-  SHIPPING
-  PACKAGING
-  ADVERTISING
-  STORAGE
-  OTHER
-  RETURN_FEE
-  RTO_FEE
-  REFUND
+model Product {
+  id                String      @id @default(uuid()) @db.Uuid
+  userId            String      @db.Uuid
+  name              String?
+  description       String?
+  sourceMarketplace Marketplace?
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skus       SKU[]
+  orderItems OrderItem[]
+
+  @@index([userId])
+  @@index([sourceMarketplace])
 }
 
-enum ListingStatus {
-  ACTIVE
-  INACTIVE
-  DRAFT
+model SKU {
+  // Database UUID is not an internal seller SKU.
+  // skuCode stores the exact original SKU from the uploaded CSV.
+  // Never trim, normalize, or rewrite the original SKU value.
+
+  id        String   @id @default(uuid()) @db.Uuid
+  productId String   @db.Uuid
+  skuCode   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  // SKU values are not globally unique.
+  @@index([productId])
+  @@index([skuCode])
+}
+
+model Order {
+  id              String      @id @default(uuid()) @db.Uuid
+  userId          String      @db.Uuid
+  marketplace     Marketplace?
+  externalOrderId String
+  orderStatus     OrderStatus @default(PENDING)
+  orderDate       DateTime
+  totalAmount     Decimal?    @db.Decimal(12, 2)
+  reportImportId  String?     @db.Uuid
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reportImport ReportImport? @relation(fields: [reportImportId], references: [id], onDelete: SetNull)
+  items        OrderItem[]
+
+  @@index([userId, orderDate])
+  @@index([userId, externalOrderId])
+  @@index([marketplace, orderStatus])
+  @@index([reportImportId])
+}
+
+model OrderItem {
+  id          String   @id @default(uuid()) @db.Uuid
+  orderId     String   @db.Uuid
+  sellerSku   String?
+  productName String?
+  productId   String?  @db.Uuid
+  quantity    Int
+  unitPrice   Decimal? @db.Decimal(12, 2)
+  createdAt   DateTime @default(now())
+
+  order   Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([productId])
+  @@index([sellerSku])
+}
+
+model ReportImport {
+  // Unique UUID for every uploaded CSV file.
+  // This ID is stored in the database only.
+  // Never insert this ID into or modify the original CSV file.
+
+  id              String       @id @default(uuid()) @db.Uuid
+  userId          String       @db.Uuid
+  marketplace     Marketplace  @default(UNKNOWN)
+  reportType      String?
+  fileName        String
+  storageKey      String?
+  originalHeaders Json?
+  status          ImportStatus @default(PENDING)
+  totalRows       Int?
+  processedRows   Int          @default(0)
+  skippedRows     Int          @default(0)
+  failedRows      Int          @default(0)
+  errorMessage    String?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  user  User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orders Order[]
+  rows   ImportedRow[]
+
+  @@index([userId, createdAt])
+  @@index([marketplace, status])
+}
+
+model ImportedRow {
+  id             String   @id @default(uuid()) @db.Uuid
+  reportImportId String   @db.Uuid
+  rowNumber      Int
+
+  // Original CSV cell values in their original column order.
+  // Header order is stored in ReportImport.originalHeaders.
+  // JSON arrays preserve column order and duplicate header names.
+
+  rawValues Json
+
+  createdAt DateTime @default(now())
+
+  reportImport ReportImport @relation(fields: [reportImportId], references: [id], onDelete: Cascade)
+
+  @@unique([reportImportId, rowNumber])
+  @@index([reportImportId])
 }
