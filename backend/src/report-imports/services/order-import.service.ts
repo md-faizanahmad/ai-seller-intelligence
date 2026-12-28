@@ -44,23 +44,23 @@ export class OrderImportService {
 
       try {
         const created = await this.prisma.$transaction(async (tx) => {
-          // Prevent importing the same marketplace order twice.
-          const existing = await tx.order.findUnique({
+          // Check whether this order has already been imported.
+          const existing = await tx.order.findFirst({
             where: {
-              userId_marketplace_externalOrderId: {
-                userId: input.userId,
-                marketplace: input.marketplace,
-                externalOrderId: order.externalOrderId,
-              },
+              userId: input.userId,
+              marketplace: input.marketplace,
+              externalOrderId: order.externalOrderId,
             },
-            select: { id: true },
+            select: {
+              id: true,
+            },
           });
 
           if (existing) {
             return false;
           }
 
-          // Discover or create products before creating their order items.
+          // Find or create products before creating order items.
           const items = await Promise.all(
             order.items.map(async (item) => {
               const productId = await this.productService.findOrCreateProduct(
@@ -126,6 +126,7 @@ export class OrderImportService {
         );
 
         result.skippedOrders++;
+
         result.skippedOrderDetails.push({
           externalOrderId: order.externalOrderId,
           reason: 'DATABASE_ERROR',
