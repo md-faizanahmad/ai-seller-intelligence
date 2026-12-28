@@ -14,7 +14,6 @@ import { Request } from 'express';
 import { ProductsService } from './products.service.js';
 import { CreateProductDto } from './dto/create-product.dto.js';
 import { UpdateProductDto } from './dto/update-product.dto.js';
-import { CreateSkuDto } from './dto/create-sku.dto.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 
 interface AuthenticatedRequest extends Request {
@@ -62,14 +61,5 @@ export class ProductsController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.productsService.remove(req.user.id, id);
-  }
-
-  @Post(':id/skus')
-  createSku(
-    @Req() req: AuthenticatedRequest,
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: CreateSkuDto,
-  ) {
-    return this.productsService.createSku(req.user.id, id, dto);
   }
 }
