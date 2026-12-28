@@ -10,7 +10,7 @@ import type {
 const AUTH_ENDPOINTS = {
   register: '/api/auth/register',
   login: '/api/auth/login',
-  profile: '/api/auth/profile',
+  profile: '/api/auth/me',
   logout: '/api/auth/logout',
 } as const;
 
