@@ -12,9 +12,7 @@ import { CsvParser } from './parsers/csv.parser.js';
 import { ExcelParser } from './parsers/excel.parser.js';
 import { ReportValidator } from './validators/report.validator.js';
 import { FileStorageService } from './storage/file-storage.service.js';
-
 import { ReportOrderProcessorService } from './services/report-order-processor.service.js';
-import { ReportExpenseProcessorService } from './services/report-expense-processor.service.js';
 
 @Injectable()
 export class ReportImportsService {
@@ -25,7 +23,6 @@ export class ReportImportsService {
     private readonly reportValidator: ReportValidator,
     private readonly fileStorage: FileStorageService,
     private readonly reportOrderProcessor: ReportOrderProcessorService,
-    private readonly reportExpenseProcessor: ReportExpenseProcessorService,
   ) {}
 
   async create(
@@ -33,10 +30,20 @@ export class ReportImportsService {
     dto: CreateReportImportDto,
     file: Express.Multer.File,
   ) {
+    if (!file?.buffer?.length) {
+      throw new BadRequestException('Please upload a valid report file.');
+    }
+
     const extension = extname(file.originalname).toLowerCase();
 
     if (!['.csv', '.xls', '.xlsx'].includes(extension)) {
       throw new BadRequestException('Unsupported report file format.');
+    }
+
+    const reportType = dto.reportType?.trim().toUpperCase();
+
+    if (reportType !== 'ORDERS') {
+      throw new BadRequestException('Only order reports are supported.');
     }
 
     const { storageKey } = await this.fileStorage.save(
@@ -51,12 +58,10 @@ export class ReportImportsService {
         data: {
           userId,
           marketplace: dto.marketplace,
-          reportType: dto.reportType?.trim().toUpperCase(),
+          reportType,
           fileName: file.originalname,
           storageKey,
           status: 'PROCESSING',
-          processedRows: 0,
-          skippedRows: 0,
         },
       });
     } catch {
@@ -78,49 +83,23 @@ export class ReportImportsService {
       }
 
       const headers = this.reportValidator.validateHeaders(rows);
-      const marketplace = dto.marketplace;
-      const reportType = dto.reportType?.trim().toUpperCase();
 
-      let importResult: any = null;
-      let successMessage = 'Report uploaded and validated successfully.';
-      let processedRows = 0;
-      let skippedRows = 0;
+      const result = await this.reportOrderProcessor.process(
+        userId,
+        dto.marketplace,
+        rows,
+        headers,
+        reportImport.id,
+      );
 
-      if (reportType === 'ORDERS') {
-        const result = await this.reportOrderProcessor.process(
-          userId,
-          marketplace,
-          rows,
-          headers,
-          reportImport.id,
-        );
-
-        importResult = result.importResult;
-        successMessage = result.message;
-        processedRows = result.importResult.importedOrders;
-        skippedRows = result.importResult.skippedOrders;
-      } else if (reportType === 'EXPENSES') {
-        const result = await this.reportExpenseProcessor.process(
-          userId,
-          marketplace,
-          rows,
-          headers,
-        );
-
-        importResult = result.importResult;
-        successMessage = result.message;
-        processedRows = result.importResult.importedExpenses;
-        skippedRows = result.importResult.skippedExpenses;
-      } else {
-        throw new BadRequestException(
-          `Unsupported report type "${reportType}" for marketplace "${marketplace}".`,
-        );
-      }
+      const processedRows = result.importResult.importedOrders;
+      const skippedRows = result.importResult.skippedOrders;
 
       const updatedImport = await this.prisma.reportImport.update({
         where: { id: reportImport.id },
         data: {
           status: 'COMPLETED',
+          originalHeaders: headers,
           totalRows: rows.length,
           processedRows,
           skippedRows,
@@ -140,11 +119,11 @@ export class ReportImportsService {
       });
 
       return {
-        message: successMessage,
+        message: result.message,
         data: updatedImport,
         headers,
         preview: rows.slice(0, 10),
-        importResult,
+        importResult: result.importResult,
       };
     } catch (error) {
       await this.prisma.reportImport
@@ -212,6 +191,10 @@ export class ReportImportsService {
   async remove(userId: string, id: string) {
     const reportImport = await this.prisma.reportImport.findFirst({
       where: { id, userId },
+      select: {
+        id: true,
+        storageKey: true,
+      },
     });
 
     if (!reportImport) {
@@ -232,7 +215,9 @@ export class ReportImportsService {
     });
 
     if (reportImport.storageKey) {
-      await this.fileStorage.delete(reportImport.storageKey);
+      await this.fileStorage
+        .delete(reportImport.storageKey)
+        .catch(() => undefined);
     }
 
     return {
@@ -245,6 +230,7 @@ export class ReportImportsService {
       where: { id, userId },
       select: {
         id: true,
+        fileName: true,
         storageKey: true,
         status: true,
         totalRows: true,
@@ -260,7 +246,7 @@ export class ReportImportsService {
     }
 
     const buffer = await this.fileStorage.read(reportImport.storageKey);
-    const extension = extname(reportImport.storageKey).toLowerCase();
+    const extension = extname(reportImport.fileName).toLowerCase();
 
     const rows =
       extension === '.csv'
