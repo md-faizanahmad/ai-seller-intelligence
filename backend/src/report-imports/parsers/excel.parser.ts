@@ -1,10 +1,15 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import * as XLSX from 'xlsx';
 
+export interface ParsedFile {
+  headers: string[];
+  rows: string[][];
+}
+
 @Injectable()
 export class ExcelParser {
-  parseFile(buffer: Buffer): Record<string, string>[] {
-    if (!buffer || buffer.length === 0) {
+  parseFile(buffer: Buffer): ParsedFile {
+    if (!buffer?.length) {
       throw new BadRequestException('The Excel file is empty.');
     }
 
@@ -28,29 +33,45 @@ export class ExcelParser {
         );
       }
 
-      const records = XLSX.utils.sheet_to_json<Record<string, unknown>>(
-        worksheet,
-        {
-          defval: '',
-          raw: false,
-          blankrows: false,
-        },
-      );
+      const records = XLSX.utils.sheet_to_json<unknown[]>(worksheet, {
+        header: 1,
+        defval: '',
+        raw: false,
+        blankrows: false,
+      });
 
-      if (records.length === 0) {
+      if (records.length < 2) {
         throw new BadRequestException(
-          'The Excel worksheet contains no data rows.',
+          'The Excel worksheet must contain headers and at least one data row.',
         );
       }
 
-      return records.map((record) =>
-        Object.fromEntries(
-          Object.entries(record).map(([key, value]) => [
-            key.trim(),
-            value instanceof Date ? value.toISOString() : String(value).trim(),
-          ]),
-        ),
+      const headers = records[0]!.map((value) =>
+        value instanceof Date ? value.toISOString() : String(value),
       );
+
+      if (headers.some((header) => !header.trim())) {
+        throw new BadRequestException(
+          'The Excel worksheet contains an empty column header.',
+        );
+      }
+
+      const rows = records.slice(1).map((record, index) => {
+        if (record.length !== headers.length) {
+          throw new BadRequestException(
+            `Invalid column count at Excel row ${index + 2}.`,
+          );
+        }
+
+        return record.map((value) =>
+          value instanceof Date ? value.toISOString() : String(value),
+        );
+      });
+
+      return {
+        headers,
+        rows,
+      };
     } catch (error) {
       if (error instanceof BadRequestException) {
         throw error;
