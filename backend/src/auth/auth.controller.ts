@@ -28,7 +28,7 @@ export class AuthController {
     return this.authService.login(dto);
   }
 
-  @Get('profile')
+  @Get('me')
   @UseGuards(JwtAuthGuard)
   getProfile(@Request() req: { user: { id: string; email: string } }) {
     return req.user;
