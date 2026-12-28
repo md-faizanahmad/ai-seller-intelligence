@@ -12,12 +12,12 @@ export class AnalyticsService {
     private readonly breakdownService: AnalyticsBreakdownService,
   ) {}
 
-  // Dashboard overview and profitability KPIs.
+  // Dashboard overview and KPI metrics.
   getOverview(userId: string, period: AnalyticsQueryDto['period'] = '30d') {
     return this.overviewService.getOverview(userId, period);
   }
 
-  // Revenue and profit trends over the selected reporting period.
+  // Revenue and profitability trends.
   getSalesTrends(userId: string, period: AnalyticsQueryDto['period'] = '30d') {
     return this.trendsService.getSalesTrends(userId, period);
   }
@@ -26,7 +26,7 @@ export class AnalyticsService {
     return this.trendsService.getProfitTrends(userId, period);
   }
 
-  // Order, marketplace, product and expense breakdowns.
+  // Order, marketplace and product breakdowns.
   getOrderStatus(userId: string, period: AnalyticsQueryDto['period'] = '30d') {
     return this.breakdownService.getOrderStatus(userId, period);
   }
@@ -40,12 +40,5 @@ export class AnalyticsService {
 
   getTopProducts(userId: string, period: AnalyticsQueryDto['period'] = '30d') {
     return this.breakdownService.getTopProducts(userId, period);
-  }
-
-  getExpenseAnalytics(
-    userId: string,
-    period: AnalyticsQueryDto['period'] = '30d',
-  ) {
-    return this.breakdownService.getExpenseAnalytics(userId, period);
   }
 }
