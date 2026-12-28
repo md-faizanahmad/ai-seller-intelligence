@@ -10,6 +10,7 @@ import {
 export class RegisterDto {
   @IsString()
   @IsNotEmpty()
+  @Matches(/\S/, { message: 'Name cannot contain only whitespace' })
   @MaxLength(100)
   name!: string;
 
@@ -21,6 +22,4 @@ export class RegisterDto {
   @MinLength(8)
   @MaxLength(72)
   password!: string;
-
-  @Matches(/\S/, { message: 'Name cannot contain only whitespace' })
 }
