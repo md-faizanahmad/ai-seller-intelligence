@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { OrderStatus } from '@prisma/client';
+import { OrderStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { AnalyticsQueryDto } from '../dto/analytics-query.dto.js';
 import { getAnalyticsDateRange } from '../utils/analytics-date-range.util.js';
@@ -67,7 +67,12 @@ export class AnalyticsBreakdownService {
   }
 
   /**
-   * Returns the top 10 identifiable products ranked by delivered sales revenue.
+   * Returns the top 10 products ranked by delivered sales revenue.
+   *
+   * Products are identified using:
+   * 1. Linked product ID.
+   * 2. Seller SKU when no product is linked.
+   * 3. Product name as the final fallback.
    */
   async getTopProducts(
     userId: string,
@@ -109,72 +114,66 @@ export class AnalyticsBreakdownService {
       {
         productId: string | null;
         productName: string;
+        sellerSku: string | null;
         unitsSold: number;
-        revenue: number;
+        revenue: number | null;
       }
     >();
 
-    // Use linked product ID first, then seller SKU as a fallback identity.
     for (const item of orderItems) {
       const productId = item.product?.id ?? item.productId ?? null;
+
       const productName =
-        item.product?.name ?? item.productName ?? item.sellerSku;
+        item.product?.name ??
+        item.productName ??
+        item.sellerSku ??
+        'Unknown Product';
 
-      if (!productName) continue;
+      const sellerSku = item.sellerSku ?? null;
 
-      const key = productId ?? `sku:${item.sellerSku ?? productName}`;
-      const revenue = Number(item.unitPrice ?? 0) * item.quantity;
+      const key = productId
+        ? `product:${productId}`
+        : sellerSku
+          ? `sku:${sellerSku}`
+          : `name:${productName}`;
+
       const existing = products.get(key);
+
+      // Revenue cannot be calculated accurately if unit price is missing.
+      const itemRevenue =
+        item.unitPrice === null ? null : Number(item.unitPrice) * item.quantity;
 
       if (existing) {
         existing.unitsSold += item.quantity;
-        existing.revenue += revenue;
+
+        existing.revenue =
+          existing.revenue === null || itemRevenue === null
+            ? null
+            : existing.revenue + itemRevenue;
       } else {
         products.set(key, {
           productId,
           productName,
+          sellerSku,
           unitsSold: item.quantity,
-          revenue,
+          revenue: itemRevenue,
         });
       }
     }
 
     return Array.from(products.values())
-      .sort((a, b) => b.revenue - a.revenue)
+      .sort((a, b) => {
+        // Products with unknown revenue are ranked below known revenue.
+        if (a.revenue === null) return 1;
+        if (b.revenue === null) return -1;
+
+        return b.revenue - a.revenue;
+      })
       .slice(0, 10)
       .map((product) => ({
         ...product,
-        revenue: Number(product.revenue.toFixed(2)),
+        revenue:
+          product.revenue === null ? null : Number(product.revenue.toFixed(2)),
       }));
-  }
-
-  /**
-   * Returns expense totals and record counts grouped by expense type.
-   */
-  async getExpenseAnalytics(
-    userId: string,
-    period: AnalyticsQueryDto['period'] = '30d',
-  ) {
-    const { startDate, endDate } = getAnalyticsDateRange(period);
-
-    return this.prisma.expense.groupBy({
-      by: ['type'],
-      where: {
-        userId,
-        ...(startDate &&
-          endDate && {
-            expenseDate: {
-              gte: startDate,
-              lte: endDate,
-            },
-          }),
-      },
-      _sum: {
-        amount: true,
-      },
-      _count: {
-        _all: true,
-      },
-    });
   }
 }
