@@ -29,6 +29,16 @@ export function getAnalyticsDateRange(
       startDate.setHours(0, 0, 0, 0);
       break;
 
+    case '3m':
+      startDate.setMonth(startDate.getMonth() - 3);
+      startDate.setHours(0, 0, 0, 0);
+      break;
+
+    case '6m':
+      startDate.setMonth(startDate.getMonth() - 6);
+      startDate.setHours(0, 0, 0, 0);
+      break;
+
     case 'month':
       startDate.setDate(1);
       startDate.setHours(0, 0, 0, 0);
@@ -47,5 +57,8 @@ export function getAnalyticsDateRange(
       startDate.setHours(0, 0, 0, 0);
   }
 
-  return { startDate, endDate };
+  return {
+    startDate,
+    endDate,
+  };
 }
