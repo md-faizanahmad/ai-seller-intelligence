@@ -10,7 +10,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateReportImportDto } from './dto/create-report-import.dto.js';
 import { CsvParser } from './parsers/csv.parser.js';
 import { ExcelParser } from './parsers/excel.parser.js';
-import { ReportValidator } from './validators/report.validator.js';
+import type { ParsedFile } from './parsers/parsed-file.interface.js';
 import { FileStorageService } from './storage/file-storage.service.js';
 import { ReportOrderProcessorService } from './services/report-order-processor.service.js';
 
@@ -20,10 +20,28 @@ export class ReportImportsService {
     private readonly prisma: PrismaService,
     private readonly csvParser: CsvParser,
     private readonly excelParser: ExcelParser,
-    private readonly reportValidator: ReportValidator,
     private readonly fileStorage: FileStorageService,
     private readonly reportOrderProcessor: ReportOrderProcessorService,
   ) {}
+
+  private parseFile(buffer: Buffer, extension: string): ParsedFile {
+    if (extension === '.csv') {
+      const parsedCsv = this.csvParser.parseFile(buffer);
+
+      return {
+        headers: parsedCsv.headers,
+        rows: parsedCsv.rows.map((row) =>
+          parsedCsv.headers.map((header) => row[header] ?? ''),
+        ),
+      };
+    }
+
+    if (['.xls', '.xlsx'].includes(extension)) {
+      return this.excelParser.parseFile(buffer);
+    }
+
+    throw new BadRequestException('Unsupported report file format.');
+  }
 
   async create(
     userId: string,
@@ -73,22 +91,12 @@ export class ReportImportsService {
     }
 
     try {
-      const rows =
-        extension === '.csv'
-          ? this.csvParser.parseFile(file.buffer)
-          : this.excelParser.parseFile(file.buffer);
-
-      if (!rows.length) {
-        throw new BadRequestException('The uploaded report is empty.');
-      }
-
-      const headers = this.reportValidator.validateHeaders(rows);
+      const parsedFile = this.parseFile(file.buffer, extension);
 
       const result = await this.reportOrderProcessor.process(
         userId,
         dto.marketplace,
-        rows,
-        headers,
+        parsedFile,
         reportImport.id,
       );
 
@@ -99,8 +107,8 @@ export class ReportImportsService {
         where: { id: reportImport.id },
         data: {
           status: 'COMPLETED',
-          originalHeaders: headers,
-          totalRows: rows.length,
+          originalHeaders: parsedFile.headers,
+          totalRows: parsedFile.rows.length,
           processedRows,
           skippedRows,
           errorMessage: null,
@@ -121,8 +129,8 @@ export class ReportImportsService {
       return {
         message: result.message,
         data: updatedImport,
-        headers,
-        preview: rows.slice(0, 10),
+        headers: parsedFile.headers,
+        preview: parsedFile.rows.slice(0, 10),
         importResult: result.importResult,
       };
     } catch (error) {
@@ -247,25 +255,14 @@ export class ReportImportsService {
 
     const buffer = await this.fileStorage.read(reportImport.storageKey);
     const extension = extname(reportImport.fileName).toLowerCase();
-
-    const rows =
-      extension === '.csv'
-        ? this.csvParser.parseFile(buffer)
-        : ['.xls', '.xlsx'].includes(extension)
-          ? this.excelParser.parseFile(buffer)
-          : null;
-
-    if (!rows) {
-      throw new InternalServerErrorException(
-        'Unsupported stored report format.',
-      );
-    }
+    const parsedFile = this.parseFile(buffer, extension);
 
     return {
       reportImportId: reportImport.id,
       status: reportImport.status,
       totalRows: reportImport.totalRows,
-      previewRows: rows.slice(0, 10),
+      headers: parsedFile.headers,
+      previewRows: parsedFile.rows.slice(0, 10),
     };
   }
 }
