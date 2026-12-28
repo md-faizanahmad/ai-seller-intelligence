@@ -15,12 +15,21 @@ export class AnalyticsController {
   ) {
     return this.analyticsService.getOverview(req.user.userId, query.period);
   }
+
   @Get('sales-trends')
   getSalesTrends(
     @Request() req: { user: { userId: string } },
     @Query() query: AnalyticsQueryDto,
   ) {
     return this.analyticsService.getSalesTrends(req.user.userId, query.period);
+  }
+
+  @Get('profit-trends')
+  getProfitTrends(
+    @Request() req: { user: { userId: string } },
+    @Query() query: AnalyticsQueryDto,
+  ) {
+    return this.analyticsService.getProfitTrends(req.user.userId, query.period);
   }
 
   @Get('order-status')
@@ -48,24 +57,5 @@ export class AnalyticsController {
     @Query() query: AnalyticsQueryDto,
   ) {
     return this.analyticsService.getTopProducts(req.user.userId, query.period);
-  }
-
-  @Get('expenses')
-  getExpenseAnalytics(
-    @Request() req: { user: { userId: string } },
-    @Query() query: AnalyticsQueryDto,
-  ) {
-    return this.analyticsService.getExpenseAnalytics(
-      req.user.userId,
-      query.period,
-    );
-  }
-
-  @Get('profit-trends')
-  getProfitTrends(
-    @Request() req: { user: { userId: string } },
-    @Query() query: AnalyticsQueryDto,
-  ) {
-    return this.analyticsService.getProfitTrends(req.user.userId, query.period);
   }
 }
