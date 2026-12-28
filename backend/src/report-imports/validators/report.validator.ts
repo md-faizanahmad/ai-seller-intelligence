@@ -1,32 +1,29 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import type { ParsedFile } from '../parsers/parsed-file.interface.js';
 
 @Injectable()
 export class ReportValidator {
-  validateHeaders(rows: Record<string, string>[]): string[] {
-    if (rows.length === 0) {
-      throw new BadRequestException('Report contains no data rows.');
-    }
+  validate(parsedFile: ParsedFile): void {
+    const { headers, rows } = parsedFile;
 
-    const headers = Object.keys(rows[0]!);
-
-    if (headers.length === 0) {
+    if (!headers.length) {
       throw new BadRequestException('Report contains no column headers.');
     }
 
-    const normalizedHeaders = headers.map((header) =>
-      header.trim().toLowerCase(),
-    );
-
-    if (normalizedHeaders.some((header) => !header)) {
+    if (headers.some((header) => !header.trim())) {
       throw new BadRequestException('Report contains an empty column header.');
     }
 
-    if (new Set(normalizedHeaders).size !== normalizedHeaders.length) {
-      throw new BadRequestException(
-        'Report contains duplicate column headers.',
-      );
+    if (!rows.length) {
+      throw new BadRequestException('Report contains no data rows.');
     }
 
-    return headers;
+    for (const [index, row] of rows.entries()) {
+      if (row.length !== headers.length) {
+        throw new BadRequestException(
+          `Invalid column count at row ${index + 2}.`,
+        );
+      }
+    }
   }
 }
