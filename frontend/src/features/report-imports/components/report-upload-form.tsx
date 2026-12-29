@@ -17,8 +17,18 @@ import type { ReportImportUploadResponse } from '../types/report-import.types';
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const ACCEPTED_EXTENSION = '.csv';
 
+const MARKETPLACES = [
+  { label: 'Amazon', value: 'AMAZON' },
+  { label: 'Flipkart', value: 'FLIPKART' },
+  { label: 'Meesho', value: 'MEESHO' },
+  { label: 'Other', value: 'OTHER' },
+] as const;
+
+type Marketplace = (typeof MARKETPLACES)[number]['value'];
+
 export function ReportUploadForm() {
   const [file, setFile] = useState<File | null>(null);
+  const [marketplace, setMarketplace] = useState<Marketplace | ''>('');
   const [validationError, setValidationError] = useState<string | null>(null);
   const [result, setResult] = useState<ReportImportUploadResponse | null>(null);
 
@@ -79,6 +89,11 @@ export function ReportUploadForm() {
     setValidationError(null);
     setResult(null);
 
+    if (!marketplace) {
+      setValidationError('Please select a marketplace.');
+      return;
+    }
+
     if (!file) {
       setValidationError('Please select an order report.');
       return;
@@ -87,7 +102,7 @@ export function ReportUploadForm() {
     uploadMutation.mutate(
       {
         file,
-        marketplace: 'UNKNOWN',
+        marketplace,
         reportType: 'ORDERS',
       },
       {
@@ -114,7 +129,6 @@ export function ReportUploadForm() {
 
   return (
     <section className="rounded-xl border border-border bg-card">
-      {/* Header */}
       <div className="border-b border-border p-5 sm:p-6">
         <div className="flex items-start gap-3">
           <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10">
@@ -133,6 +147,34 @@ export function ReportUploadForm() {
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-5 p-5 sm:p-6">
+        {/* Marketplace */}
+        <div className="space-y-2">
+          <label htmlFor="marketplace" className="text-sm font-medium">
+            Marketplace
+          </label>
+
+          <select
+            id="marketplace"
+            value={marketplace}
+            onChange={(event) =>
+              setMarketplace(event.target.value as Marketplace | '')
+            }
+            disabled={isUploading}
+            required
+            className="h-11 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <option value="" disabled>
+              Select marketplace
+            </option>
+
+            {MARKETPLACES.map((item) => (
+              <option key={item.value} value={item.value}>
+                {item.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
         {/* Upload area */}
         <div className="space-y-2">
           <label htmlFor="reportFile" className="text-sm font-medium">
@@ -207,10 +249,10 @@ export function ReportUploadForm() {
 
         {/* Information */}
         <div className="rounded-lg border border-border bg-muted/20 p-3">
-          <p className="text-sm font-medium">Automatic report processing</p>
+          <p className="text-sm font-medium">Report processing</p>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-            Marketplace columns are mapped into a standardized order format
-            during import. You don&apos;t need to select a marketplace manually.
+            Select the marketplace from which this order report was downloaded.
+            The selected marketplace will be associated with this import.
           </p>
         </div>
 
@@ -232,7 +274,7 @@ export function ReportUploadForm() {
         {/* Submit */}
         <button
           type="submit"
-          disabled={!file || isUploading}
+          disabled={!file || !marketplace || isUploading}
           className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {isUploading ? (
