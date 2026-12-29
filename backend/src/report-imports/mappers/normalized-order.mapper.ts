@@ -35,10 +35,12 @@ export class NormalizedOrderMapper {
     externalOrderId: [
       'order id',
       'order number',
+      'order no',
       'amazon order id',
       'seller order id',
       'merchant order id',
       'sub order no',
+      'item order id',
     ],
     orderDate: [
       'order date',
@@ -66,13 +68,11 @@ export class NormalizedOrderMapper {
   };
 
   mapRows(parsedFile: ParsedFile): NormalizedOrderResult {
-    const { headers, rows } = parsedFile;
-
-    const columnIndexes = this.resolveColumns(headers);
+    const columnIndexes = this.resolveColumns(parsedFile.headers);
     const result: NormalizedOrderRow[] = [];
     let skippedRows = 0;
 
-    for (const row of rows) {
+    for (const row of parsedFile.rows) {
       const externalOrderId = this.getValue(
         row,
         columnIndexes.externalOrderId,
@@ -82,22 +82,14 @@ export class NormalizedOrderMapper {
         this.getValue(row, columnIndexes.orderDate),
       );
 
-      const sellerSku = this.getValue(row, columnIndexes.sellerSku);
+      if (!externalOrderId || !orderDate) {
+        skippedRows++;
+        continue;
+      }
 
       const quantity = this.parseQuantity(
         this.getValue(row, columnIndexes.quantity),
       );
-
-      if (
-        !externalOrderId ||
-        !orderDate ||
-        sellerSku === undefined ||
-        !sellerSku.trim() ||
-        quantity === null
-      ) {
-        skippedRows++;
-        continue;
-      }
 
       result.push({
         externalOrderId,
@@ -105,19 +97,16 @@ export class NormalizedOrderMapper {
         orderStatus: this.normalizeStatus(
           this.getValue(row, columnIndexes.orderStatus) ?? '',
         ),
-        sellerSku,
+        sellerSku: this.getValue(row, columnIndexes.sellerSku)?.trim() ?? '',
         productName: this.parseProductName(
           this.getValue(row, columnIndexes.productName),
         ),
-        quantity,
+        quantity: quantity ?? 0,
         unitPrice: this.parsePrice(this.getValue(row, columnIndexes.unitPrice)),
       });
     }
 
-    return {
-      rows: result,
-      skippedRows,
-    };
+    return { rows: result, skippedRows };
   }
 
   private resolveColumns(headers: string[]) {
@@ -139,7 +128,7 @@ export class NormalizedOrderMapper {
     return value
       .toLowerCase()
       .trim()
-      .replace(/[_-]+/g, ' ')
+      .replace(/[^a-z0-9]+/g, ' ')
       .replace(/\s+/g, ' ');
   }
 
@@ -174,7 +163,7 @@ export class NormalizedOrderMapper {
   parseDate(value?: string): Date | null {
     if (!value?.trim()) return null;
 
-    const date = new Date(value);
+    const date = new Date(value.trim());
 
     return Number.isNaN(date.getTime()) ? null : date;
   }
@@ -182,7 +171,7 @@ export class NormalizedOrderMapper {
   parseQuantity(value?: string): number | null {
     if (!value?.trim()) return null;
 
-    const quantity = Number(value);
+    const quantity = Number(value.trim());
 
     return Number.isInteger(quantity) && quantity > 0 ? quantity : null;
   }
