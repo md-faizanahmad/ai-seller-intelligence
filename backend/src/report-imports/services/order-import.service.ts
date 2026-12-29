@@ -28,14 +28,13 @@ export class OrderImportService {
     };
 
     for (const order of input.orders) {
-      // Validate normalized order data before database operations.
       const validation = OrderImportValidator.validate(order);
 
       if (!validation.valid || !validation.status) {
         result.skippedOrders++;
 
         result.skippedOrderDetails.push({
-          externalOrderId: order.externalOrderId,
+          externalOrderId: order.externalOrderId || 'UNKNOWN',
           reason: validation.error ?? 'UNSUPPORTED_STATUS',
         });
 
@@ -44,7 +43,6 @@ export class OrderImportService {
 
       try {
         const created = await this.prisma.$transaction(async (tx) => {
-          // Check whether this order has already been imported.
           const existing = await tx.order.findFirst({
             where: {
               userId: input.userId,
@@ -60,19 +58,22 @@ export class OrderImportService {
             return false;
           }
 
-          // Find or create products before creating order items.
           const items = await Promise.all(
             order.items.map(async (item) => {
-              const productId = await this.productService.findOrCreateProduct(
-                tx,
-                input.userId,
-                input.marketplace,
-                item.sellerSku,
-                item.productName,
-              );
+              let productId: string | null = null;
+
+              if (item.sellerSku?.trim()) {
+                productId = await this.productService.findOrCreateProduct(
+                  tx,
+                  input.userId,
+                  input.marketplace,
+                  item.sellerSku.trim(),
+                  item.productName,
+                );
+              }
 
               return {
-                sellerSku: item.sellerSku || null,
+                sellerSku: item.sellerSku?.trim() || null,
                 productName: item.productName,
                 productId,
                 quantity: item.quantity,
@@ -88,7 +89,7 @@ export class OrderImportService {
             data: {
               userId: input.userId,
               marketplace: input.marketplace,
-              externalOrderId: order.externalOrderId,
+              externalOrderId: order.externalOrderId.trim(),
               reportImportId: input.reportImportId,
               orderStatus: validation.status!,
               orderDate: order.orderDate,

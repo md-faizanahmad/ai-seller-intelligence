@@ -15,12 +15,12 @@ export enum NormalizedOrderStatus {
 }
 
 export interface NormalizedOrderRow {
-  externalOrderId: string;
-  orderDate: Date;
+  externalOrderId: string | null;
+  orderDate: Date | null;
   orderStatus: NormalizedOrderStatus;
-  sellerSku: string;
+  sellerSku: string | null;
   productName: string | null;
-  quantity: number;
+  quantity: number | null;
   unitPrice: number | null;
 }
 
@@ -31,6 +31,7 @@ export interface NormalizedOrderResult {
 
 @Injectable()
 export class NormalizedOrderMapper {
+  // Optional aliases: used only when a matching header is found.
   private readonly aliases = {
     externalOrderId: [
       'order id',
@@ -48,6 +49,7 @@ export class NormalizedOrderMapper {
       'created date',
       'order creation date',
       'date',
+      'timestamp',
     ],
     orderStatus: [
       'order status',
@@ -69,44 +71,30 @@ export class NormalizedOrderMapper {
 
   mapRows(parsedFile: ParsedFile): NormalizedOrderResult {
     const columnIndexes = this.resolveColumns(parsedFile.headers);
-    const result: NormalizedOrderRow[] = [];
-    let skippedRows = 0;
 
-    for (const row of parsedFile.rows) {
-      const externalOrderId = this.getValue(
-        row,
-        columnIndexes.externalOrderId,
-      )?.trim();
+    const rows: NormalizedOrderRow[] = parsedFile.rows.map((row) => {
+      const externalOrderId = this.getValue(row, columnIndexes.externalOrderId);
+      const orderDate = this.getValue(row, columnIndexes.orderDate);
+      const orderStatus = this.getValue(row, columnIndexes.orderStatus);
+      const sellerSku = this.getValue(row, columnIndexes.sellerSku);
+      const productName = this.getValue(row, columnIndexes.productName);
+      const quantity = this.getValue(row, columnIndexes.quantity);
+      const unitPrice = this.getValue(row, columnIndexes.unitPrice);
+      return {
+        externalOrderId: this.parseText(externalOrderId),
+        orderDate: this.parseDate(orderDate),
+        orderStatus: this.normalizeStatus(orderStatus ?? ''),
+        sellerSku: this.parseText(sellerSku),
+        productName: this.parseText(productName),
+        quantity: this.parseQuantity(quantity),
+        unitPrice: this.parsePrice(unitPrice),
+      };
+    });
 
-      const orderDate = this.parseDate(
-        this.getValue(row, columnIndexes.orderDate),
-      );
-
-      if (!externalOrderId || !orderDate) {
-        skippedRows++;
-        continue;
-      }
-
-      const quantity = this.parseQuantity(
-        this.getValue(row, columnIndexes.quantity),
-      );
-
-      result.push({
-        externalOrderId,
-        orderDate,
-        orderStatus: this.normalizeStatus(
-          this.getValue(row, columnIndexes.orderStatus) ?? '',
-        ),
-        sellerSku: this.getValue(row, columnIndexes.sellerSku)?.trim() ?? '',
-        productName: this.parseProductName(
-          this.getValue(row, columnIndexes.productName),
-        ),
-        quantity: quantity ?? 0,
-        unitPrice: this.parsePrice(this.getValue(row, columnIndexes.unitPrice)),
-      });
-    }
-
-    return { rows: result, skippedRows };
+    return {
+      rows,
+      skippedRows: 0,
+    };
   }
 
   private resolveColumns(headers: string[]) {
@@ -134,6 +122,10 @@ export class NormalizedOrderMapper {
 
   private getValue(row: string[], index: number): string | undefined {
     return index >= 0 ? row[index] : undefined;
+  }
+
+  private parseText(value?: string): string | null {
+    return value?.trim() || null;
   }
 
   normalizeStatus(value: string): NormalizedOrderStatus {

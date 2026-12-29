@@ -1,20 +1,20 @@
-import { Injectable, BadRequestException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
   NormalizedOrderRow,
   NormalizedOrderStatus,
 } from './normalized-order.mapper.js';
 
 export interface GroupedOrderItem {
-  sellerSku: string;
+  sellerSku: string | null;
   productName: string | null;
-  quantity: number;
+  quantity: number | null;
   unitPrice: number | null;
   lineTotal: number | null;
 }
 
 export interface GroupedOrder {
-  externalOrderId: string;
-  orderDate: Date;
+  externalOrderId: string | null;
+  orderDate: Date | null;
   orderStatus: NormalizedOrderStatus;
   items: GroupedOrderItem[];
   totalAmount: number | null;
@@ -24,33 +24,46 @@ export interface GroupedOrder {
 export class OrderGroupMapper {
   groupRows(rows: NormalizedOrderRow[]): GroupedOrder[] {
     const groups = new Map<string, GroupedOrder>();
+    let unidentifiedRowCount = 0;
 
     for (const row of rows) {
       const lineTotal =
-        row.unitPrice === null
+        row.quantity === null || row.unitPrice === null
           ? null
           : this.calculateLineTotal(row.quantity, row.unitPrice);
 
-      const existing = groups.get(row.externalOrderId);
+      // Rows without an order ID stay separate.
+      const groupKey = row.externalOrderId
+        ? `order:${row.externalOrderId}`
+        : `unidentified:${unidentifiedRowCount++}`;
+
+      const existing = groups.get(groupKey);
+
+      const item: GroupedOrderItem = {
+        sellerSku: row.sellerSku,
+        productName: row.productName,
+        quantity: row.quantity,
+        unitPrice: row.unitPrice,
+        lineTotal,
+      };
 
       if (existing) {
-        if (
-          existing.orderDate.getTime() !== row.orderDate.getTime() ||
-          existing.orderStatus !== row.orderStatus
-        ) {
-          throw new BadRequestException(
-            `Inconsistent data found for order ${row.externalOrderId}`,
-          );
+        existing.items.push(item);
+
+        // Keep the first available date.
+        if (existing.orderDate === null && row.orderDate !== null) {
+          existing.orderDate = row.orderDate;
         }
 
-        existing.items.push({
-          sellerSku: row.sellerSku,
-          productName: row.productName,
-          quantity: row.quantity,
-          unitPrice: row.unitPrice,
-          lineTotal,
-        });
+        // Keep the first recognized status.
+        if (
+          existing.orderStatus === NormalizedOrderStatus.UNKNOWN &&
+          row.orderStatus !== NormalizedOrderStatus.UNKNOWN
+        ) {
+          existing.orderStatus = row.orderStatus;
+        }
 
+        // Keep total only when every item has a valid line total.
         if (existing.totalAmount !== null && lineTotal !== null) {
           existing.totalAmount = this.roundAmount(
             existing.totalAmount + lineTotal,
@@ -62,19 +75,11 @@ export class OrderGroupMapper {
         continue;
       }
 
-      groups.set(row.externalOrderId, {
+      groups.set(groupKey, {
         externalOrderId: row.externalOrderId,
         orderDate: row.orderDate,
         orderStatus: row.orderStatus,
-        items: [
-          {
-            sellerSku: row.sellerSku,
-            productName: row.productName,
-            quantity: row.quantity,
-            unitPrice: row.unitPrice,
-            lineTotal,
-          },
-        ],
+        items: [item],
         totalAmount: lineTotal,
       });
     }
