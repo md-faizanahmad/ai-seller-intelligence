@@ -62,11 +62,28 @@ export class ReportImportsController {
       },
     }),
   )
+  // async upload(
+  //   @Request() req: ExpressRequest & { user: { id: string } },
+  //   @Body() dto: CreateReportImportDto,
+  //   @UploadedFile() file?: Express.Multer.File,
+  // ) {
+  //   if (!file) {
+  //     throw new BadRequestException('Please upload a report file.');
+  //   }
+
+  //   return this.reportImportsService.create(req.user.id, dto, file);
+  // }
   async upload(
     @Request() req: ExpressRequest & { user: { id: string } },
     @Body() dto: CreateReportImportDto,
     @UploadedFile() file?: Express.Multer.File,
   ) {
+    console.log('UPLOAD DEBUG:', {
+      userId: req.user?.id,
+      marketplace: dto.marketplace,
+      reportType: dto.reportType,
+    });
+
     if (!file) {
       throw new BadRequestException('Please upload a report file.');
     }
