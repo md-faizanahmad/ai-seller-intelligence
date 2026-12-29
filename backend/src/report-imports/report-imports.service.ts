@@ -3,6 +3,7 @@ import {
   InternalServerErrorException,
   NotFoundException,
   BadRequestException,
+  Logger,
 } from '@nestjs/common';
 import { extname } from 'node:path';
 
@@ -16,6 +17,8 @@ import { ReportOrderProcessorService } from './services/report-order-processor.s
 
 @Injectable()
 export class ReportImportsService {
+  private readonly logger = new Logger(ReportImportsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly csvParser: CsvParser,
@@ -82,7 +85,12 @@ export class ReportImportsService {
           status: 'PROCESSING',
         },
       });
-    } catch {
+    } catch (error) {
+      this.logger.error(
+        'Failed to create ReportImport',
+        error instanceof Error ? error.stack : String(error),
+      );
+
       await this.fileStorage.delete(storageKey).catch(() => undefined);
 
       throw new InternalServerErrorException(
@@ -100,17 +108,17 @@ export class ReportImportsService {
         reportImport.id,
       );
 
-      const processedRows = result.importResult.importedOrders;
-      const skippedRows = result.importResult.skippedOrders;
+      const totalRows = parsedFile.rows.length;
 
       const updatedImport = await this.prisma.reportImport.update({
         where: { id: reportImport.id },
         data: {
           status: 'COMPLETED',
           originalHeaders: parsedFile.headers,
-          totalRows: parsedFile.rows.length,
-          processedRows,
-          skippedRows,
+          rawRows: parsedFile.rows,
+          totalRows,
+          processedRows: totalRows,
+          skippedRows: 0,
           errorMessage: null,
         },
         select: {
@@ -131,7 +139,11 @@ export class ReportImportsService {
         data: updatedImport,
         headers: parsedFile.headers,
         preview: parsedFile.rows.slice(0, 10),
-        importResult: result.importResult,
+        importResult: {
+          ...result.importResult,
+          importedOrders: totalRows,
+          skippedOrders: 0,
+        },
       };
     } catch (error) {
       await this.prisma.reportImport
@@ -239,9 +251,10 @@ export class ReportImportsService {
       select: {
         id: true,
         fileName: true,
-        storageKey: true,
         status: true,
         totalRows: true,
+        originalHeaders: true,
+        rawRows: true,
       },
     });
 
@@ -249,20 +262,16 @@ export class ReportImportsService {
       throw new NotFoundException('Report import not found.');
     }
 
-    if (!reportImport.storageKey) {
-      throw new NotFoundException('Uploaded report file not found.');
-    }
-
-    const buffer = await this.fileStorage.read(reportImport.storageKey);
-    const extension = extname(reportImport.fileName).toLowerCase();
-    const parsedFile = this.parseFile(buffer, extension);
+    const rawRows: unknown = reportImport.rawRows;
 
     return {
       reportImportId: reportImport.id,
       status: reportImport.status,
       totalRows: reportImport.totalRows,
-      headers: parsedFile.headers,
-      previewRows: parsedFile.rows.slice(0, 10),
+      headers: reportImport.originalHeaders ?? [],
+      previewRows: Array.isArray(rawRows)
+        ? rawRows.slice(0, 10)
+        : [],
     };
   }
 }
