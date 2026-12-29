@@ -109,6 +109,8 @@ export class ReportImportsService {
       );
 
       const totalRows = parsedFile.rows.length;
+      const importedOrders = result.importResult.importedOrders;
+      const skippedOrders = result.importResult.skippedOrders;
 
       const updatedImport = await this.prisma.reportImport.update({
         where: { id: reportImport.id },
@@ -117,8 +119,8 @@ export class ReportImportsService {
           originalHeaders: parsedFile.headers,
           rawRows: parsedFile.rows,
           totalRows,
-          processedRows: totalRows,
-          skippedRows: 0,
+          processedRows: importedOrders,
+          skippedRows: skippedOrders,
           errorMessage: null,
         },
         select: {
@@ -139,11 +141,7 @@ export class ReportImportsService {
         data: updatedImport,
         headers: parsedFile.headers,
         preview: parsedFile.rows.slice(0, 10),
-        importResult: {
-          ...result.importResult,
-          importedOrders: totalRows,
-          skippedOrders: 0,
-        },
+        importResult: result.importResult,
       };
     } catch (error) {
       await this.prisma.reportImport
@@ -269,9 +267,7 @@ export class ReportImportsService {
       status: reportImport.status,
       totalRows: reportImport.totalRows,
       headers: reportImport.originalHeaders ?? [],
-      previewRows: Array.isArray(rawRows)
-        ? rawRows.slice(0, 10)
-        : [],
+      previewRows: Array.isArray(rawRows) ? rawRows.slice(0, 10) : [],
     };
   }
 }
