@@ -34,15 +34,12 @@ export class OrderGroupMapper {
       const existing = groups.get(row.externalOrderId);
 
       if (existing) {
-        if (existing.orderDate.getTime() !== row.orderDate.getTime()) {
+        if (
+          existing.orderDate.getTime() !== row.orderDate.getTime() ||
+          existing.orderStatus !== row.orderStatus
+        ) {
           throw new BadRequestException(
-            `Inconsistent order date for order ${row.externalOrderId}.`,
-          );
-        }
-
-        if (existing.orderStatus !== row.orderStatus) {
-          throw new BadRequestException(
-            `Inconsistent order status for order ${row.externalOrderId}.`,
+            `Inconsistent data found for order ${row.externalOrderId}`,
           );
         }
 
@@ -54,10 +51,13 @@ export class OrderGroupMapper {
           lineTotal,
         });
 
-        existing.totalAmount =
-          existing.totalAmount === null || lineTotal === null
-            ? null
-            : this.roundAmount(existing.totalAmount + lineTotal);
+        if (existing.totalAmount !== null && lineTotal !== null) {
+          existing.totalAmount = this.roundAmount(
+            existing.totalAmount + lineTotal,
+          );
+        } else {
+          existing.totalAmount = null;
+        }
 
         continue;
       }
