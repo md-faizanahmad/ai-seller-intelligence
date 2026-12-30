@@ -29,14 +29,7 @@ export class ReportImportsService {
 
   private parseFile(buffer: Buffer, extension: string): ParsedFile {
     if (extension === '.csv') {
-      const parsedCsv = this.csvParser.parseFile(buffer);
-
-      return {
-        headers: parsedCsv.headers,
-        rows: parsedCsv.rows.map((row) =>
-          parsedCsv.headers.map((header) => row[header] ?? ''),
-        ),
-      };
+      return this.csvParser.parseFile(buffer);
     }
 
     if (['.xls', '.xlsx'].includes(extension)) {
@@ -61,16 +54,21 @@ export class ReportImportsService {
       throw new BadRequestException('Unsupported report file format.');
     }
 
-    const reportType = dto.reportType?.trim().toUpperCase();
-
-    if (reportType !== 'ORDERS') {
-      throw new BadRequestException('Only order reports are supported.');
-    }
+    const reportType = dto.reportType?.trim().toUpperCase() || null;
 
     const { storageKey } = await this.fileStorage.save(
       file.buffer,
       file.originalname,
     );
+
+    let parsedFile: ParsedFile;
+
+    try {
+      parsedFile = this.parseFile(file.buffer, extension);
+    } catch (error) {
+      await this.fileStorage.delete(storageKey).catch(() => undefined);
+      throw error;
+    }
 
     let reportImport;
 
@@ -82,6 +80,9 @@ export class ReportImportsService {
           reportType,
           fileName: file.originalname,
           storageKey,
+          originalHeaders: parsedFile.headers,
+          rawRows: parsedFile.rows,
+          totalRows: parsedFile.rows.length,
           status: 'PROCESSING',
         },
       });
@@ -98,67 +99,65 @@ export class ReportImportsService {
       );
     }
 
-    try {
-      const parsedFile = this.parseFile(file.buffer, extension);
+    let processingResult: Awaited<
+      ReturnType<ReportOrderProcessorService['process']>
+    > | null = null;
 
-      const result = await this.reportOrderProcessor.process(
-        userId,
-        dto.marketplace,
-        parsedFile,
-        reportImport.id,
-      );
+    let processingError: string | null = null;
 
-      const totalRows = parsedFile.rows.length;
-      const importedOrders = result.importResult.importedOrders;
-      const skippedOrders = result.importResult.skippedOrders;
+    // Structured order processing is separate from raw data preservation.
+    if (reportType === 'ORDERS') {
+      try {
+        processingResult = await this.reportOrderProcessor.process(
+          userId,
+          dto.marketplace,
+          parsedFile,
+          reportImport.id,
+        );
+      } catch (error) {
+        processingError =
+          error instanceof Error ? error.message : 'Order processing failed.';
 
-      const updatedImport = await this.prisma.reportImport.update({
-        where: { id: reportImport.id },
-        data: {
-          status: 'COMPLETED',
-          originalHeaders: parsedFile.headers,
-          rawRows: parsedFile.rows,
-          totalRows,
-          processedRows: importedOrders,
-          skippedRows: skippedOrders,
-          errorMessage: null,
-        },
-        select: {
-          id: true,
-          marketplace: true,
-          reportType: true,
-          fileName: true,
-          status: true,
-          totalRows: true,
-          processedRows: true,
-          skippedRows: true,
-          createdAt: true,
-        },
-      });
-
-      return {
-        message: result.message,
-        data: updatedImport,
-        headers: parsedFile.headers,
-        preview: parsedFile.rows.slice(0, 10),
-        importResult: result.importResult,
-      };
-    } catch (error) {
-      await this.prisma.reportImport
-        .update({
-          where: { id: reportImport.id },
-          data: {
-            status: 'FAILED',
-            errorMessage:
-              error instanceof Error
-                ? error.message
-                : 'Report processing failed.',
-          },
-        })
-        .catch(() => undefined);
-
-      throw error;
+        this.logger.error(
+          'Order processing failed. Original file and raw data are preserved.',
+          error instanceof Error ? error.stack : String(error),
+        );
+      }
     }
+
+    const importResult = processingResult?.importResult ?? null;
+
+    const updatedImport = await this.prisma.reportImport.update({
+      where: { id: reportImport.id },
+      data: {
+        status: 'COMPLETED',
+        processedRows: importResult?.importedOrders ?? 0,
+        skippedRows: importResult?.skippedOrders ?? 0,
+        errorMessage: processingError,
+      },
+      select: {
+        id: true,
+        marketplace: true,
+        reportType: true,
+        fileName: true,
+        status: true,
+        totalRows: true,
+        processedRows: true,
+        skippedRows: true,
+        createdAt: true,
+      },
+    });
+
+    return {
+      message: processingError
+        ? 'File uploaded and raw data saved. Order processing failed.'
+        : 'File uploaded successfully.',
+      data: updatedImport,
+      headers: parsedFile.headers,
+      preview: parsedFile.rows.slice(0, 10),
+      importResult,
+      processingError,
+    };
   }
 
   async findAll(userId: string) {
@@ -232,7 +231,7 @@ export class ReportImportsService {
       });
     });
 
-    if (reportImport.storageKey) {
+    if (reportImport.storageKey !== null) {
       await this.fileStorage
         .delete(reportImport.storageKey)
         .catch(() => undefined);
@@ -266,7 +265,7 @@ export class ReportImportsService {
       reportImportId: reportImport.id,
       status: reportImport.status,
       totalRows: reportImport.totalRows,
-      headers: reportImport.originalHeaders ?? [],
+      headers: reportImport.originalHeaders,
       previewRows: Array.isArray(rawRows) ? rawRows.slice(0, 10) : [],
     };
   }
