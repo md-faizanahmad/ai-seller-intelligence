@@ -31,7 +31,6 @@ export interface NormalizedOrderResult {
 
 @Injectable()
 export class NormalizedOrderMapper {
-  // Optional aliases: used only when a matching header is found.
   private readonly aliases = {
     externalOrderId: [
       'order id',
@@ -72,24 +71,21 @@ export class NormalizedOrderMapper {
   mapRows(parsedFile: ParsedFile): NormalizedOrderResult {
     const columnIndexes = this.resolveColumns(parsedFile.headers);
 
-    const rows: NormalizedOrderRow[] = parsedFile.rows.map((row) => {
-      const externalOrderId = this.getValue(row, columnIndexes.externalOrderId);
-      const orderDate = this.getValue(row, columnIndexes.orderDate);
-      const orderStatus = this.getValue(row, columnIndexes.orderStatus);
-      const sellerSku = this.getValue(row, columnIndexes.sellerSku);
-      const productName = this.getValue(row, columnIndexes.productName);
-      const quantity = this.getValue(row, columnIndexes.quantity);
-      const unitPrice = this.getValue(row, columnIndexes.unitPrice);
-      return {
-        externalOrderId: this.parseText(externalOrderId),
-        orderDate: this.parseDate(orderDate),
-        orderStatus: this.normalizeStatus(orderStatus ?? ''),
-        sellerSku: this.parseText(sellerSku),
-        productName: this.parseText(productName),
-        quantity: this.parseQuantity(quantity),
-        unitPrice: this.parsePrice(unitPrice),
-      };
-    });
+    const rows: NormalizedOrderRow[] = parsedFile.rows.map((row) => ({
+      externalOrderId: this.parseText(
+        this.getValue(row, columnIndexes.externalOrderId),
+      ),
+      orderDate: this.parseDate(this.getValue(row, columnIndexes.orderDate)),
+      orderStatus: this.normalizeStatus(
+        this.getValue(row, columnIndexes.orderStatus) ?? '',
+      ),
+      sellerSku: this.parseText(this.getValue(row, columnIndexes.sellerSku)),
+      productName: this.parseText(
+        this.getValue(row, columnIndexes.productName),
+      ),
+      quantity: this.parseQuantity(this.getValue(row, columnIndexes.quantity)),
+      unitPrice: this.parsePrice(this.getValue(row, columnIndexes.unitPrice)),
+    }));
 
     return {
       rows,
