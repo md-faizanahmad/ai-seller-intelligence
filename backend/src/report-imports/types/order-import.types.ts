@@ -1,4 +1,5 @@
 import { Marketplace } from '@prisma/client';
+
 import { GroupedOrder } from '../mappers/order-group.mapper.js';
 import { OrderValidationError } from '../services/order-import.validator.js';
 
@@ -11,7 +12,11 @@ export interface ImportOrdersInput {
 
 export interface SkippedOrderDetail {
   externalOrderId: string;
-  reason: OrderValidationError | 'DATABASE_ERROR';
+  reason:
+    | OrderValidationError
+    | 'MISSING_REQUIRED_FIELDS'
+    | 'NO_ITEMS'
+    | 'DATABASE_ERROR';
 }
 
 export interface ImportOrdersResult {
