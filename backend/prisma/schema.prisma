@@ -94,15 +94,15 @@ model ReportImport {
   userId        String       @db.Uuid
   marketplace   Marketplace
   fileName      String
-  originalHeaders Json?        // Add this field
-  rawRows         Json?
+  originalHeaders Json       // Add this field
+  rawRows         Json
   status        ImportStatus @default(PENDING)
   errorMessage  String?
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
   processedRows Int?
   reportType    String?
-  storageKey    String?
+  storageKey    String
   totalRows     Int?
   skippedRows   Int          @default(0)
   orders        Order[]
