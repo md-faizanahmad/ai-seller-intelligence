@@ -34,18 +34,12 @@ export class ReportOrderProcessorService {
     });
 
     return {
-      message: 'CSV report processed successfully.',
+      message: 'Report order processing completed.',
       importResult: {
         ...importResult,
         skippedOrders:
           importResult.skippedOrders + normalizedResult.skippedRows,
         totalRows: parsedFile.rows.length,
-      },
-      rawData: {
-        reportImportId,
-        marketplace,
-        headers: parsedFile.headers,
-        rows: parsedFile.rows,
       },
     };
   }
