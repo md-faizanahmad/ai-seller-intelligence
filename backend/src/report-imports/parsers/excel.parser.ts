@@ -37,36 +37,20 @@ export class ExcelParser {
         header: 1,
         defval: '',
         raw: false,
-        blankrows: false,
+        blankrows: true,
       });
 
-      if (records.length < 2) {
-        throw new BadRequestException(
-          'The Excel worksheet must contain headers and at least one data row.',
-        );
-      }
-
-      const headers = records[0]!.map((value) =>
+      const headers = (records[0] ?? []).map((value) =>
         value instanceof Date ? value.toISOString() : String(value),
       );
 
-      if (headers.some((header) => !header.trim())) {
-        throw new BadRequestException(
-          'The Excel worksheet contains an empty column header.',
+      const rows = records
+        .slice(1)
+        .map((record) =>
+          record.map((value) =>
+            value instanceof Date ? value.toISOString() : String(value),
+          ),
         );
-      }
-
-      const rows = records.slice(1).map((record, index) => {
-        if (record.length !== headers.length) {
-          throw new BadRequestException(
-            `Invalid column count at Excel row ${index + 2}.`,
-          );
-        }
-
-        return record.map((value) =>
-          value instanceof Date ? value.toISOString() : String(value),
-        );
-      });
 
       return {
         headers,
