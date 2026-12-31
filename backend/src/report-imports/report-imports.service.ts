@@ -241,7 +241,68 @@ export class ReportImportsService {
       message: 'Report import deleted successfully.',
     };
   }
+  async resetAll(userId: string) {
+    // Get uploaded file paths before deleting report records.
+    const reportImports = await this.prisma.reportImport.findMany({
+      where: { userId },
+      select: {
+        storageKey: true,
+      },
+    });
 
+    // Delete seller data in foreign-key dependency order.
+    const deleted = await this.prisma.$transaction(async (tx) => {
+      const orderItems = await tx.orderItem.deleteMany({
+        where: {
+          order: { userId },
+        },
+      });
+
+      const orders = await tx.order.deleteMany({
+        where: { userId },
+      });
+
+      const reports = await tx.reportImport.deleteMany({
+        where: { userId },
+      });
+
+      const products = await tx.product.deleteMany({
+        where: { userId },
+      });
+
+      return {
+        deletedOrderItems: orderItems.count,
+        deletedOrders: orders.count,
+        deletedReports: reports.count,
+        deletedProducts: products.count,
+      };
+    });
+
+    // Product deletion cascades to its related SKU records.
+    // Delete original uploaded files after the database transaction.
+    const fileResults = await Promise.allSettled(
+      reportImports.map(({ storageKey }) =>
+        this.fileStorage.delete(storageKey),
+      ),
+    );
+
+    const failedFileDeletes = fileResults.filter(
+      (result) => result.status === 'rejected',
+    ).length;
+
+    if (failedFileDeletes > 0) {
+      this.logger.error(
+        `Failed to delete ${failedFileDeletes} uploaded report files for user ${userId}.`,
+      );
+    }
+
+    return {
+      message: 'Seller data reset completed.',
+      deleted,
+      deletedFiles: fileResults.length - failedFileDeletes,
+      failedFileDeletes,
+    };
+  }
   async findPreview(userId: string, id: string) {
     const reportImport = await this.prisma.reportImport.findFirst({
       where: { id, userId },
