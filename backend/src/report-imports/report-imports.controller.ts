@@ -85,6 +85,11 @@ export class ReportImportsController {
     return this.reportImportsService.findAll(req.user.id);
   }
 
+  @Delete('reset')
+  resetAll(@Request() req: ExpressRequest & { user: { id: string } }) {
+    return this.reportImportsService.resetAll(req.user.id);
+  }
+
   @Get(':id')
   findOne(
     @Request() req: ExpressRequest & { user: { id: string } },
