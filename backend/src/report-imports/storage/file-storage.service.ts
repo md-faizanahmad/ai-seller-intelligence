@@ -4,7 +4,8 @@ import {
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
-import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
+// import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, unlink, writeFile } from 'node:fs/promises';
 import { extname, isAbsolute, join, relative, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 
@@ -94,6 +95,9 @@ export class FileStorageService {
         'Unable to delete the stored report file.',
       );
     }
+  }
+  async deleteAll(storageKeys: string[]): Promise<void> {
+    await Promise.all(storageKeys.map((storageKey) => this.delete(storageKey)));
   }
 
   private resolveStoragePath(storageKey: string): string {
