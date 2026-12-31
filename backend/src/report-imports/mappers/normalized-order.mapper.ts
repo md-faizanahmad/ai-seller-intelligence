@@ -34,48 +34,195 @@ export interface NormalizedOrderResult {
 export class NormalizedOrderMapper {
   private readonly aliases = {
     externalOrderId: [
+      // Generic
       'order id',
       'order number',
       'order no',
+      'order reference',
+      'order reference id',
+      'external order id',
+      'sales order id',
+
+      // Amazon
       'amazon order id',
+      'amazon order number',
+      'amazon-order-id',
+      'amazon order item id',
+
+      // Flipkart
       'seller order id',
-      'merchant order id',
+      'seller order item id',
+      'order item id',
+      'order item id (order id)',
       'sub order no',
+      'sub order id',
+      'shipment id',
+
+      // Meesho
+      'merchant order id',
+      'supplier order id',
+      'supplier order number',
+      'customer order id',
       'item order id',
     ],
+
     orderDate: [
+      // Generic
       'order date',
+      'order time',
+      'order timestamp',
       'purchase date',
+      'purchase time',
       'created date',
+      'creation date',
       'order creation date',
+      'order placed date',
+      'order placed at',
       'date',
       'timestamp',
+
+      // Amazon
+      'purchase-date',
+      'payments date',
+
+      // Flipkart
+      'approved date',
+      'dispatch date',
+      'dispatch by date',
+
+      // Meesho
+      'order created at',
+      'order date time',
     ],
+
     orderStatus: [
+      // Generic
       'order status',
+      'orderStatus',
+      'order_status',
       'status',
+      'current status',
+      'latest status',
       'shipment status',
+      'shipping status',
       'fulfillment status',
+      'fulfilment status',
+      'delivery status',
+
+      // Amazon
+      'item status',
+      'order item status',
+
+      // Flipkart
+      'dispatch status',
+      'shipment state',
+
+      // Meesho
+      'sub order status',
+      'supplier order status',
     ],
+
     sellerSku: [
+      // Generic
       'sku',
       'seller sku',
+      'seller_sku',
       'merchant sku',
-      'seller-sku',
       'product sku',
+      'product code',
+      'seller product code',
+      'listing sku',
+
+      // Amazon
+      'seller-sku',
+      'asin sku',
+
+      // Flipkart
+      'fsn',
+      'sku id',
+      'seller sku id',
+
+      // Meesho
+      'supplier sku',
+      'supplier product sku',
+      'catalog id',
+      'variation sku',
     ],
-    productName: ['product name', 'item name', 'product title', 'title'],
-    quantity: ['quantity', 'qty', 'item quantity', 'ordered quantity'],
+
+    productName: [
+      // Generic
+      'product name',
+      'item name',
+      'product title',
+      'title',
+      'item title',
+      'listing title',
+      'product description',
+      'item description',
+
+      // Amazon
+      'product-name',
+      'item-description',
+
+      // Flipkart
+      'product',
+      'product title',
+      'listing name',
+
+      // Meesho
+      'product name',
+      'catalog name',
+      'variation name',
+    ],
+
+    quantity: [
+      // Generic
+      'quantity',
+      'qty',
+      'item quantity',
+      'ordered quantity',
+      'order quantity',
+      'units',
+      'number of units',
+      'item count',
+
+      // Marketplace variations
+      'quantity ordered',
+      'quantity shipped',
+      'quantity purchased',
+      'units ordered',
+    ],
+
     unitPrice: [
+      // Generic
       'item price',
       'selling price',
       'unit price',
       'price',
+      'item amount',
+      'product price',
+      'sale price',
+      'selling amount',
+      'unit amount',
+      'total item price',
+
+      // Amazon
+      'item-price',
+      'item price amount',
+
+      // Flipkart
+      'selling price per unit',
+      'customer price',
+      'final price',
+
+      // Meesho
       'supplier listed price incl gst commission',
       'supplier discounted price incl gst and commision',
+      'supplier listed price',
+      'supplier discounted price',
+      'supplier price',
     ],
   };
-
   mapRows(parsedFile: ParsedFile): NormalizedOrderResult {
     const columnIndexes = this.resolveColumns(parsedFile.headers);
 
