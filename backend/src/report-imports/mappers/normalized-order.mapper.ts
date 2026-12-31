@@ -29,6 +29,7 @@ export interface NormalizedOrderResult {
   skippedRows: number;
 }
 
+// cvs header names
 @Injectable()
 export class NormalizedOrderMapper {
   private readonly aliases = {
@@ -65,11 +66,40 @@ export class NormalizedOrderMapper {
     ],
     productName: ['product name', 'item name', 'product title', 'title'],
     quantity: ['quantity', 'qty', 'item quantity', 'ordered quantity'],
-    unitPrice: ['item price', 'selling price', 'unit price', 'price'],
+    unitPrice: [
+      'item price',
+      'selling price',
+      'unit price',
+      'price',
+      'supplier listed price incl gst commission',
+      'supplier discounted price incl gst and commision',
+    ],
   };
 
   mapRows(parsedFile: ParsedFile): NormalizedOrderResult {
     const columnIndexes = this.resolveColumns(parsedFile.headers);
+
+    console.log('Parsed Headers:', parsedFile.headers);
+
+    console.log(
+      'Normalized Headers:',
+      parsedFile.headers.map((header) => this.normalizeHeader(header)),
+    );
+
+    console.log(
+      'Price Aliases:',
+      this.aliases.unitPrice.map((alias) => this.normalizeHeader(alias)),
+    );
+
+    console.log('Resolved Price Index:', columnIndexes.unitPrice);
+
+    console.log('Price column index:', columnIndexes.unitPrice);
+    console.log(
+      'Price values:',
+      parsedFile.rows.slice(0, 5).map((row) => ({
+        value: row[columnIndexes.unitPrice],
+      })),
+    );
 
     const rows: NormalizedOrderRow[] = parsedFile.rows.map((row) => ({
       externalOrderId: this.parseText(
@@ -111,11 +141,10 @@ export class NormalizedOrderMapper {
   private normalizeHeader(value: string): string {
     return value
       .toLowerCase()
-      .trim()
       .replace(/[^a-z0-9]+/g, ' ')
+      .trim()
       .replace(/\s+/g, ' ');
   }
-
   private getValue(row: string[], index: number): string | undefined {
     return index >= 0 ? row[index] : undefined;
   }
