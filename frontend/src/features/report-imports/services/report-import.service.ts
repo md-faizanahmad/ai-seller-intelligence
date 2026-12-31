@@ -42,4 +42,18 @@ export const reportImportService = {
   delete(id: string) {
     return apiClient.delete<{ message: string }>(`/report-imports/${id}`);
   },
+
+  resetAll() {
+    return apiClient.delete<{
+      message: string;
+      deleted: {
+        deletedOrderItems: number;
+        deletedOrders: number;
+        deletedReports: number;
+        deletedProducts: number;
+      };
+      deletedFiles: number;
+      failedFileDeletes: number;
+    }>('/report-imports/reset');
+  },
 };
