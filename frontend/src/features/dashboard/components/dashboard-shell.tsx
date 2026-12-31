@@ -35,11 +35,7 @@ const navigation = [
     href: '/orders',
     icon: ShoppingCart,
   },
-  {
-    label: 'Reset Data',
-    href: '/reset-data',
-    icon: RefreshCcw,
-  },
+
   {
     label: 'Analytics',
     href: '/analytics',
@@ -49,6 +45,11 @@ const navigation = [
     label: 'Report Imports',
     href: '/imports',
     icon: FileUp,
+  },
+  {
+    label: 'Reset Data',
+    href: '/reset-data',
+    icon: RefreshCcw,
   },
 ];
 
