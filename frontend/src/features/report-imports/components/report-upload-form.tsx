@@ -21,7 +21,6 @@ const MARKETPLACES = [
   { label: 'Amazon', value: 'AMAZON' },
   { label: 'Flipkart', value: 'FLIPKART' },
   { label: 'Meesho', value: 'MEESHO' },
-  { label: 'Other', value: 'OTHER' },
 ] as const;
 
 type Marketplace = (typeof MARKETPLACES)[number]['value'];
@@ -109,6 +108,7 @@ export function ReportUploadForm() {
         onSuccess: (response) => {
           setResult(response);
           setFile(null);
+          setMarketplace('');
 
           if (fileInputRef.current) {
             fileInputRef.current.value = '';
@@ -150,11 +150,12 @@ export function ReportUploadForm() {
         {/* Marketplace */}
         <div className="space-y-2">
           <label htmlFor="marketplace" className="text-sm font-medium">
-            Marketplace
+            Marketplace <span className="text-destructive">*</span>
           </label>
 
           <select
             id="marketplace"
+            name="marketplace"
             value={marketplace}
             onChange={(event) =>
               setMarketplace(event.target.value as Marketplace | '')
