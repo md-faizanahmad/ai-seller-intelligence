@@ -29,18 +29,23 @@ function formatCurrency(value: number) {
   }).format(value);
 }
 
-function aggregateSalesByDate(
-  records: { orderDate: string; totalAmount: string }[],
-): DailySales[] {
+function aggregateSalesByDate(records: readonly object[]): DailySales[] {
   const dailySales = new Map<string, number>();
 
-  for (const record of records) {
-    const date = record.orderDate.slice(0, 10);
-    const revenue = Number(record.totalAmount);
+  for (const item of records) {
+    const record = item as Record<string, unknown>;
+    const date = record.date ?? record.sale_date ?? record.created_at;
+    const revenue =
+      record.revenue ?? record.total_revenue ?? record.total_sales;
 
-    if (!Number.isFinite(revenue)) continue;
+    if (typeof date !== 'string' || revenue == null) continue;
 
-    dailySales.set(date, (dailySales.get(date) ?? 0) + revenue);
+    const day = date.slice(0, 10);
+    const amount = Number(revenue);
+
+    if (!Number.isFinite(amount)) continue;
+
+    dailySales.set(day, (dailySales.get(day) ?? 0) + amount);
   }
 
   return Array.from(dailySales, ([date, revenue]) => ({
