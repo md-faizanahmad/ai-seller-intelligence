@@ -11,6 +11,7 @@ import {
   BarChart3,
   LogOut,
   FileUp,
+  RefreshCcw,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 
@@ -28,21 +29,17 @@ const navigation = [
     href: '/products',
     icon: Package,
   },
-  // {
-  //   label: 'Listings',
-  //   href: '/listings',
-  //   icon: Boxes,
-  // },
+
   {
     label: 'Orders',
     href: '/orders',
     icon: ShoppingCart,
   },
-  // {
-  //   label: 'Expenses',
-  //   href: '/expenses',
-  //   icon: Receipt,
-  // },
+  {
+    label: 'Reset Data',
+    href: '/reset-data',
+    icon: RefreshCcw,
+  },
   {
     label: 'Analytics',
     href: '/analytics',
