@@ -31,3 +31,28 @@ export function useDeleteReportImports() {
     },
   });
 }
+
+export function useResetSellerData() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: () => reportImportService.resetAll(),
+
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ['report-imports'],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ['orders'],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ['products'],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ['analytics'],
+        }),
+      ]);
+    },
+  });
+}
