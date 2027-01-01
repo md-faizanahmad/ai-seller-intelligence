@@ -57,6 +57,13 @@ model Order {
   orderStatus     OrderStatus   @default(PENDING)
   orderDate       DateTime
   totalAmount     Decimal?      @db.Decimal(12, 2)
+
+  customerCity       String?
+  customerState      String?
+  customerPostalCode String?
+  customerCountry    String?
+  paymentMethod String?
+
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
   reportImportId  String?       @db.Uuid
@@ -68,6 +75,8 @@ model Order {
   @@index([userId, orderDate])
   @@index([marketplace, orderStatus])
   @@index([reportImportId])
+
+  
 }
 
 model OrderItem {
