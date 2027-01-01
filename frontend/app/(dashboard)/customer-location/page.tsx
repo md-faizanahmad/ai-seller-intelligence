@@ -10,7 +10,7 @@ export default function CustomerLocationPage() {
         </p>
       </div>
 
-      <div className="rounded-xl border border-border bg-card p-4 sm:p-6">
+      <div className=" bg-card p-4 sm:p-6">
         <CustomerLocation variant="detailed" />
       </div>
     </div>
