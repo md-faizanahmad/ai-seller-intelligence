@@ -11,7 +11,7 @@ export default function CustomerLocationPage() {
       </div>
 
       <div className="rounded-xl border border-border bg-card p-4 sm:p-6">
-        <CustomerLocation period="30d" variant="detailed" />
+        <CustomerLocation variant="detailed" />
       </div>
     </div>
   );
