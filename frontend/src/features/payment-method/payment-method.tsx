@@ -1,40 +1,39 @@
 'use client';
 
-import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
-
-import { usePaymentMethod } from './use-payment-method';
 import { PaymentMethodBreakdown } from './components/payment-method-breakdown';
+import { PaymentMethodChart } from './components/payment-method-chart';
+import { usePaymentMethod } from './use-payment-method';
 import type { PaymentMethodParams } from './payment-method.types';
 
 interface PaymentMethodProps {
   period?: PaymentMethodParams['period'];
 }
 
-const PAYMENT_COLORS: Record<string, string> = {
-  COD: '#F59E0B',
-  PREPAID: '#2874F0',
-};
-
-export function PaymentMethod({ period = '30d' }: PaymentMethodProps) {
+export function PaymentMethod({ period = 'all' }: PaymentMethodProps) {
   const { data, isPending, isError } = usePaymentMethod({ period });
 
   if (isPending) {
-    return <div className="h-64 animate-pulse rounded-lg bg-muted/50" />;
+    return (
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div className="h-80 animate-pulse rounded-xl bg-muted/50" />
+        <div className="h-80 animate-pulse rounded-xl bg-muted/50" />
+      </div>
+    );
   }
 
   if (isError) {
     return (
-      <div className="flex h-64 items-center justify-center text-sm text-destructive">
+      <div className="flex h-64 items-center justify-center rounded-xl border border-destructive/20 bg-destructive/5 text-sm text-destructive">
         Failed to load payment method data.
       </div>
     );
   }
 
-  const items = data?.byPaymentMethod ?? [];
+  const items = data ?? [];
 
   if (items.length === 0) {
     return (
-      <div className="flex h-64 items-center justify-center text-sm text-muted-foreground">
+      <div className="flex h-64 items-center justify-center rounded-xl border border-border bg-muted/20 text-sm text-muted-foreground">
         No delivered payment data available for this period.
       </div>
     );
@@ -49,68 +48,42 @@ export function PaymentMethod({ period = '30d' }: PaymentMethodProps) {
 
   const totalItems = chartData.reduce((total, item) => total + item.items, 0);
 
+  const totalOrders = items.reduce(
+    (total, item) => total + item._count._all,
+    0,
+  );
+
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-      <div className="space-y-3">
-        <h3 className="text-sm font-semibold">Items by Payment Method</h3>
+      <PaymentMethodChart data={chartData} totalItems={totalItems} />
 
-        <div className="relative h-64 w-full">
-          {totalItems > 0 ? (
-            <>
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={chartData}
-                    dataKey="items"
-                    nameKey="name"
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={65}
-                    outerRadius={95}
-                    paddingAngle={3}
-                  >
-                    {chartData.map((item, index) => (
-                      <Cell
-                        key={`${item.name}-${index}`}
-                        fill={
-                          PAYMENT_COLORS[item.name.toUpperCase()] ?? '#64748B'
-                        }
-                      />
-                    ))}
-                  </Pie>
-
-                  <Tooltip
-                    formatter={(value) => [`${value} items`, 'Quantity']}
-                    contentStyle={{
-                      borderRadius: '8px',
-                      border: '1px solid var(--border)',
-                      backgroundColor: 'var(--background)',
-                      fontSize: '12px',
-                    }}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
-
-              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-2xl font-bold tabular-nums">
-                  {totalItems.toLocaleString('en-IN')}
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  Total Items
-                </span>
-              </div>
-            </>
-          ) : (
-            <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-              No item quantity data available.
-            </div>
-          )}
+      <div className="rounded-xl border border-border bg-card p-4 sm:p-5">
+        <div className="space-y-1">
+          <h3 className="text-base font-semibold">Payment Breakdown</h3>
+          <p className="text-sm text-muted-foreground">
+            Orders, revenue and item quantities
+          </p>
         </div>
-      </div>
 
-      <div className="space-y-3">
-        <h3 className="text-sm font-semibold">Payment Breakdown</h3>
-        <PaymentMethodBreakdown items={items} />
+        <div className="mt-5 grid grid-cols-2 gap-3">
+          <div className="rounded-lg bg-muted/40 p-3">
+            <p className="text-xs text-muted-foreground">Total Orders</p>
+            <p className="mt-1 text-xl font-bold tabular-nums">
+              {totalOrders.toLocaleString('en-IN')}
+            </p>
+          </div>
+
+          <div className="rounded-lg bg-muted/40 p-3">
+            <p className="text-xs text-muted-foreground">Total Items</p>
+            <p className="mt-1 text-xl font-bold tabular-nums">
+              {totalItems.toLocaleString('en-IN')}
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-5">
+          <PaymentMethodBreakdown items={items} />
+        </div>
       </div>
     </div>
   );
