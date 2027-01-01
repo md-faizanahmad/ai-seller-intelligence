@@ -12,6 +12,7 @@ import {
   LogOut,
   FileUp,
   RefreshCcw,
+  MapPin,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 
@@ -35,12 +36,18 @@ const navigation = [
     href: '/orders',
     icon: ShoppingCart,
   },
+  {
+    label: 'Customer Location',
+    href: '/customer-location',
+    icon: MapPin,
+  },
 
   {
     label: 'Analytics',
     href: '/analytics',
     icon: BarChart3,
   },
+
   {
     label: 'Report Imports',
     href: '/imports',
