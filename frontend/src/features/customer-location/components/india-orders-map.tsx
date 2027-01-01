@@ -1,9 +1,16 @@
 'use client';
 
-import { useMemo } from 'react';
-import { ComposableMap, Geographies, Geography } from 'react-simple-maps';
+import { geoCentroid } from 'd3-geo';
+
+import {
+  ComposableMap,
+  Geographies,
+  Geography,
+  Marker,
+} from 'react-simple-maps';
 
 import type { CustomerLocationItem } from '../customer-location.types';
+import { getStateName, useIndiaOrdersMap } from '../hooks/use-india-orders-map';
 
 interface IndiaOrdersMapProps {
   items: CustomerLocationItem[];
@@ -11,90 +18,17 @@ interface IndiaOrdersMapProps {
 
 const GEO_URL = '/maps/india-states-simplified.geojson';
 
-const STATE_NAME_KEYS = [
-  'name',
-  'NAME_1',
-  'st_nm',
-  'state',
-  'STATE',
-  'state_name',
-  'NAME_UT',
-];
-
-function normalizeStateName(value: string) {
-  const normalized = value
-    .toLowerCase()
-    .trim()
-    .replace(/&/g, 'and')
-    .replace(/[^a-z0-9\s]/g, '')
-    .replace(/\s+/g, ' ');
-
-  const aliases: Record<string, string> = {
-    orissa: 'odisha',
-    uttaranchal: 'uttarakhand',
-    pondicherry: 'puducherry',
-    'nct of delhi': 'delhi',
-  };
-
-  return aliases[normalized] ?? normalized;
-}
-
-function getStateName(properties: Record<string, unknown>) {
-  for (const key of STATE_NAME_KEYS) {
-    const value = properties[key];
-
-    if (typeof value === 'string' && value.trim()) {
-      return value.trim();
-    }
-  }
-
-  return 'Unknown';
-}
-
-function getStateColor(orders: number, maxOrders: number) {
-  if (orders === 0 || maxOrders === 0) return '#E2E8F0';
-
-  const intensity = orders / maxOrders;
-
-  if (intensity >= 0.75) return '#1D4ED8';
-  if (intensity >= 0.5) return '#3B82F6';
-  if (intensity >= 0.25) return '#60A5FA';
-
-  return '#BFDBFE';
-}
-
 export function IndiaOrdersMap({ items }: IndiaOrdersMapProps) {
-  const ordersByState = useMemo(() => {
-    const result = new Map<string, number>();
-
-    items.forEach((item) => {
-      if (!item.customerState) return;
-
-      const state = normalizeStateName(item.customerState);
-
-      result.set(state, (result.get(state) ?? 0) + item._count._all);
-    });
-
-    return result;
-  }, [items]);
-
-  const maxOrders = useMemo(
-    () => Math.max(0, ...ordersByState.values()),
-    [ordersByState],
-  );
-
-  const totalOrders = items.reduce(
-    (total, item) => total + item._count._all,
-    0,
-  );
+  const { totalOrders, maxOrders, getStateOrders, getStateColor } =
+    useIndiaOrdersMap(items);
 
   return (
-    <section className="space-y-5 rounded-xl border border-border bg-card p-4 sm:p-6">
+    <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-base font-semibold">Orders Across India</h3>
-          <p className="mt-1 text-sm text-muted-foreground">
-            State-wise customer order distribution
+          <p className="text-sm text-muted-foreground">
+            State-wise order distribution
           </p>
         </div>
 
@@ -106,7 +40,7 @@ export function IndiaOrdersMap({ items }: IndiaOrdersMapProps) {
         </div>
       </div>
 
-      <div className="mx-auto w-full max-w-3xl">
+      <div className="mx-auto w-full max-w-xl">
         <ComposableMap
           width={600}
           height={510}
@@ -116,39 +50,74 @@ export function IndiaOrdersMap({ items }: IndiaOrdersMapProps) {
             scale: 680,
             center: [0, 23],
           }}
-          className="mx-auto h-auto w-full max-w-xl"
+          className="mx-auto h-auto w-full"
         >
           <Geographies geography={GEO_URL}>
-            {({ geographies }) =>
-              geographies.map((geo) => {
-                const stateName = getStateName(
-                  geo.properties as Record<string, unknown>,
-                );
+            {({ geographies }) => (
+              <>
+                {geographies.map((geo) => {
+                  const stateName = getStateName(
+                    geo.properties as Record<string, unknown>,
+                  );
 
-                const orders =
-                  ordersByState.get(normalizeStateName(stateName)) ?? 0;
+                  const orders = getStateOrders(stateName);
 
-                return (
-                  <Geography
-                    key={geo.rsmKey}
-                    geography={geo}
-                    tabIndex={0}
-                    aria-label={`${stateName}: ${orders} orders`}
-                    className="cursor-pointer outline-none transition-colors duration-300 hover:fill-amber-500 focus:fill-amber-500"
-                    style={{
-                      fill: getStateColor(orders, maxOrders),
-                      stroke: 'var(--background)',
-                      strokeWidth: 1,
-                      transition: 'fill 300ms ease',
-                    }}
-                  >
-                    <title>
-                      {stateName}: {orders.toLocaleString('en-IN')} orders
-                    </title>
-                  </Geography>
-                );
-              })
-            }
+                  return (
+                    <Geography
+                      key={geo.rsmKey}
+                      geography={geo}
+                      tabIndex={0}
+                      aria-label={`${stateName}: ${orders} orders`}
+                      className="cursor-pointer outline-none transition-colors duration-300 hover:!fill-orange-400 focus:!fill-orange-400"
+                      style={{
+                        fill: getStateColor(orders),
+                        stroke: '#FFFFFF',
+                        strokeWidth: 1,
+                        outline: 'none',
+                        transition: 'fill 300ms ease',
+                      }}
+                    >
+                      <title>
+                        {stateName}: {orders.toLocaleString('en-IN')} orders
+                      </title>
+                    </Geography>
+                  );
+                })}
+
+                {geographies.map((geo) => {
+                  const stateName = getStateName(
+                    geo.properties as Record<string, unknown>,
+                  );
+
+                  const orders = getStateOrders(stateName);
+
+                  if (orders === 0) return null;
+
+                  const coordinates = geoCentroid(geo);
+
+                  return (
+                    <Marker
+                      key={`label-${geo.rsmKey}`}
+                      coordinates={coordinates}
+                    >
+                      <text
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        fill="#FFFFFF"
+                        fontSize={11}
+                        fontWeight={700}
+                        stroke="#0d0e0f"
+                        strokeWidth={2.5}
+                        paintOrder="stroke"
+                        pointerEvents="none"
+                      >
+                        {orders.toLocaleString('en-IN')}
+                      </text>
+                    </Marker>
+                  );
+                })}
+              </>
+            )}
           </Geographies>
         </ComposableMap>
       </div>
@@ -157,11 +126,12 @@ export function IndiaOrdersMap({ items }: IndiaOrdersMapProps) {
         <span className="text-xs text-muted-foreground">Order volume:</span>
 
         {[
-          { color: '#BFDBFE', label: 'Low' },
-          { color: '#60A5FA', label: 'Medium' },
-          { color: '#3B82F6', label: 'High' },
-          { color: '#1D4ED8', label: 'Very High' },
-          { color: '#E2E8F0', label: 'No data' },
+          { color: '#CCFBF1', label: 'Very Low' },
+          { color: '#e28f7d', label: 'Low' },
+          { color: '#144a87', label: 'Medium' },
+          { color: '#0d940d', label: 'High' },
+          { color: '#2563EB', label: 'Very High' },
+          { color: '#E2E8F0', label: 'No Data' },
         ].map((level) => (
           <div key={level.label} className="flex items-center gap-1.5">
             <span
