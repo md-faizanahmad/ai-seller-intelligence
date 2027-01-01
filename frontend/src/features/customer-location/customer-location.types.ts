@@ -17,5 +17,19 @@ export interface CustomerLocationResponse {
 }
 
 export interface CustomerLocationParams {
-  period?: '7d' | '30d' | '90d' | '12m' | 'all';
+  period?: 'today' | '7d' | '30d' | '3m' | '6m' | 'month' | 'year' | 'all';
 }
+
+export const PERIOD_OPTIONS = [
+  { label: 'Today', value: 'today' },
+  { label: '7 Days', value: '7d' },
+  { label: '30 Days', value: '30d' },
+  { label: '3 Months', value: '3m' },
+  { label: '6 Months', value: '6m' },
+  { label: 'This Month', value: 'month' },
+  { label: 'This Year', value: 'year' },
+  { label: 'All Time', value: 'all' },
+] satisfies {
+  label: string;
+  value: NonNullable<CustomerLocationParams['period']>;
+}[];
