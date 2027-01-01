@@ -51,6 +51,28 @@ export class AnalyticsController {
     );
   }
 
+  @Get('customer-location')
+  getCustomerLocation(
+    @Request() req: { user: { userId: string } },
+    @Query() query: AnalyticsQueryDto,
+  ) {
+    return this.analyticsService.getCustomerLocation(
+      req.user.userId,
+      query.period,
+    );
+  }
+
+  @Get('payment-method')
+  getPaymentMethod(
+    @Request() req: { user: { userId: string } },
+    @Query() query: AnalyticsQueryDto,
+  ) {
+    return this.analyticsService.getPaymentMethod(
+      req.user.userId,
+      query.period,
+    );
+  }
+
   @Get('top-products')
   getTopProducts(
     @Request() req: { user: { userId: string } },
