@@ -5,6 +5,7 @@ import { PERIOD_OPTIONS } from '../customer-location.types';
 
 interface CustomerLocationHeaderProps {
   period: NonNullable<CustomerLocationParams['period']>;
+  totalOrders: number;
   onPeriodChange: (
     period: NonNullable<CustomerLocationParams['period']>,
   ) => void;
@@ -12,11 +13,19 @@ interface CustomerLocationHeaderProps {
 
 export function CustomerLocationHeader({
   period,
+  totalOrders,
   onPeriodChange,
 }: CustomerLocationHeaderProps) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <h2 className="text-lg font-semibold">Customer Location</h2>
+      <div>
+        <p className="text-sm text-muted-foreground">
+          Total Orders with Location Data
+        </p>
+        <p className="text-2xl font-bold tabular-nums">
+          {totalOrders.toLocaleString('en-IN')}
+        </p>
+      </div>
 
       <div className="flex items-center gap-2">
         <label
@@ -36,7 +45,7 @@ export function CustomerLocationHeader({
               >,
             )
           }
-          className="h-9 rounded-md border border-border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+          className="h-9 rounded-md border border-black bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
         >
           {PERIOD_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>
