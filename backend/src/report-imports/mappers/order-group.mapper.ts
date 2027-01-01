@@ -16,6 +16,13 @@ export interface GroupedOrder {
   externalOrderId: string | null;
   orderDate: Date | null;
   orderStatus: NormalizedOrderStatus;
+
+  customerCity: string | null;
+  customerState: string | null;
+  customerPostalCode: string | null;
+  customerCountry: string | null;
+  paymentMethod: string | null;
+
   items: GroupedOrderItem[];
   totalAmount: number | null;
 }
@@ -62,6 +69,12 @@ export class OrderGroupMapper {
         ) {
           existing.orderStatus = row.orderStatus;
         }
+        // Keep the first available customer and payment details.
+        existing.customerCity ??= row.customerCity;
+        existing.customerState ??= row.customerState;
+        existing.customerPostalCode ??= row.customerPostalCode;
+        existing.customerCountry ??= row.customerCountry;
+        existing.paymentMethod ??= row.paymentMethod;
 
         // Keep total only when every item has a valid line total.
         if (existing.totalAmount !== null && lineTotal !== null) {
@@ -79,6 +92,13 @@ export class OrderGroupMapper {
         externalOrderId: row.externalOrderId,
         orderDate: row.orderDate,
         orderStatus: row.orderStatus,
+
+        customerCity: row.customerCity,
+        customerState: row.customerState,
+        customerPostalCode: row.customerPostalCode,
+        customerCountry: row.customerCountry,
+        paymentMethod: row.paymentMethod,
+
         items: [item],
         totalAmount: lineTotal,
       });
