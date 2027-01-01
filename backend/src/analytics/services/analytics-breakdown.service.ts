@@ -128,37 +128,81 @@ export class AnalyticsBreakdownService {
   /**
    * Returns delivered order counts and revenue grouped by payment method.
    */
+
+  /**
+   * Returns delivered order counts, revenue, and item quantities
+   * grouped by payment method.
+   */
   async getPaymentMethod(
     userId: string,
     period: AnalyticsQueryDto['period'] = '30d',
   ) {
     const { startDate, endDate } = getAnalyticsDateRange(period);
-    return this.prisma.order.groupBy({
-      by: ['paymentMethod'],
-      where: {
-        userId,
-        orderStatus: OrderStatus.DELIVERED,
-        paymentMethod: { not: null },
-        ...(startDate &&
-          endDate && {
-            orderDate: {
-              gte: startDate,
-              lte: endDate,
-            },
-          }),
-      },
-      _count: {
-        _all: true,
-      },
-      _sum: {
-        totalAmount: true,
-      },
-      orderBy: {
+
+    const where: Prisma.OrderWhereInput = {
+      userId,
+      orderStatus: OrderStatus.DELIVERED,
+      paymentMethod: { not: null },
+      ...(startDate &&
+        endDate && {
+          orderDate: {
+            gte: startDate,
+            lte: endDate,
+          },
+        }),
+    };
+
+    const [paymentMethods, orderItems] = await Promise.all([
+      this.prisma.order.groupBy({
+        by: ['paymentMethod'],
+        where,
         _count: {
-          id: 'desc',
+          _all: true,
         },
-      },
-    });
+        _sum: {
+          totalAmount: true,
+        },
+        orderBy: {
+          _count: {
+            id: 'desc',
+          },
+        },
+      }),
+
+      this.prisma.orderItem.findMany({
+        where: {
+          order: where,
+        },
+        select: {
+          quantity: true,
+          order: {
+            select: {
+              paymentMethod: true,
+            },
+          },
+        },
+      }),
+    ]);
+
+    const itemsByPaymentMethod = new Map<string, number>();
+
+    for (const item of orderItems) {
+      const method = item.order.paymentMethod;
+
+      if (!method) continue;
+
+      itemsByPaymentMethod.set(
+        method,
+        (itemsByPaymentMethod.get(method) ?? 0) + item.quantity,
+      );
+    }
+
+    return paymentMethods.map((payment) => ({
+      ...payment,
+      totalItems: payment.paymentMethod
+        ? (itemsByPaymentMethod.get(payment.paymentMethod) ?? 0)
+        : 0,
+    }));
   }
 
   /**
