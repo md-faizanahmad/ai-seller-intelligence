@@ -1,7 +1,6 @@
 'use client';
 
 import { geoCentroid } from 'd3-geo';
-
 import {
   ComposableMap,
   Geographies,
@@ -19,7 +18,7 @@ interface IndiaOrdersMapProps {
 const GEO_URL = '/maps/india-states-simplified.geojson';
 
 export function IndiaOrdersMap({ items }: IndiaOrdersMapProps) {
-  const { totalOrders, maxOrders, getStateOrders, getStateColor } =
+  const { totalOrders, getStateOrders, getStateColor } =
     useIndiaOrdersMap(items);
 
   return (
@@ -68,7 +67,7 @@ export function IndiaOrdersMap({ items }: IndiaOrdersMapProps) {
                       geography={geo}
                       tabIndex={0}
                       aria-label={`${stateName}: ${orders} orders`}
-                      className="cursor-pointer outline-none transition-colors duration-300 hover:!fill-orange-400 focus:!fill-orange-400"
+                      className="cursor-pointer outline-none transition-colors duration-300 hover:fill-orange-400! focus:fill-orange-400!"
                       style={{
                         fill: getStateColor(orders),
                         stroke: '#FFFFFF',
