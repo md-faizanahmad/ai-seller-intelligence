@@ -2,10 +2,15 @@
 
 import { useTopProducts } from '../hooks/use-top-products';
 import type { AnalyticsPeriod } from '../types/dashboard.types';
+import { useCountUp } from '@/features/analytics/hooks/use-count-up';
 
 interface TopProductsTableProps {
   period: AnalyticsPeriod;
 }
+
+type TopProduct = NonNullable<
+  ReturnType<typeof useTopProducts>['data']
+>[number];
 
 function formatCurrency(value: number) {
   return new Intl.NumberFormat('en-IN', {
@@ -13,6 +18,25 @@ function formatCurrency(value: number) {
     currency: 'INR',
     maximumFractionDigits: 2,
   }).format(value);
+}
+
+function TopProductRow({ product }: { product: TopProduct }) {
+  const animatedUnitsSold = useCountUp(product.unitsSold);
+  const animatedRevenue = useCountUp(product.revenue);
+
+  return (
+    <tr className="border-b last:border-0">
+      <td className="px-4 py-3 font-medium">{product.productName}</td>
+
+      <td className="px-4 py-3 text-right tabular-nums">
+        {Math.round(animatedUnitsSold).toLocaleString('en-IN')}
+      </td>
+
+      <td className="px-4 py-3 text-right font-medium tabular-nums">
+        {formatCurrency(animatedRevenue)}
+      </td>
+    </tr>
+  );
 }
 
 export function TopProductsTable({ period }: TopProductsTableProps) {
@@ -51,15 +75,7 @@ export function TopProductsTable({ period }: TopProductsTableProps) {
 
         <tbody>
           {data.map((product) => (
-            <tr key={product.productId} className="border-b last:border-0">
-              <td className="px-4 py-3 font-medium">{product.productName}</td>
-              <td className="px-4 py-3 text-right tabular-nums">
-                {product.unitsSold.toLocaleString('en-IN')}
-              </td>
-              <td className="px-4 py-3 text-right font-medium tabular-nums">
-                {formatCurrency(product.revenue)}
-              </td>
-            </tr>
+            <TopProductRow key={product.productId} product={product} />
           ))}
         </tbody>
       </table>
