@@ -108,15 +108,15 @@ export function IndiaOrdersMap({ items }: IndiaOrdersMapProps) {
 
       <div className="mx-auto w-full max-w-3xl">
         <ComposableMap
-          width={800}
-          height={680}
+          width={600}
+          height={510}
           projection="geoMercator"
           projectionConfig={{
             rotate: [-83, 0, 0],
-            scale: 900,
+            scale: 680,
             center: [0, 23],
           }}
-          className="h-auto w-full overflow-visible"
+          className="mx-auto h-auto w-full max-w-xl"
         >
           <Geographies geography={GEO_URL}>
             {({ geographies }) =>
@@ -134,25 +134,12 @@ export function IndiaOrdersMap({ items }: IndiaOrdersMapProps) {
                     geography={geo}
                     tabIndex={0}
                     aria-label={`${stateName}: ${orders} orders`}
+                    className="cursor-pointer outline-none transition-colors duration-300 hover:fill-amber-500 focus:fill-amber-500"
                     style={{
-                      default: {
-                        fill: getStateColor(orders, maxOrders),
-                        stroke: '#FFFFFF',
-                        strokeWidth: 1,
-                        outline: 'none',
-                        transition: 'fill 300ms ease',
-                      },
-                      hover: {
-                        fill: '#F59E0B',
-                        stroke: '#FFFFFF',
-                        strokeWidth: 1.5,
-                        outline: 'none',
-                        cursor: 'pointer',
-                      },
-                      pressed: {
-                        fill: '#D97706',
-                        outline: 'none',
-                      },
+                      fill: getStateColor(orders, maxOrders),
+                      stroke: 'var(--background)',
+                      strokeWidth: 1,
+                      transition: 'fill 300ms ease',
                     }}
                   >
                     <title>
