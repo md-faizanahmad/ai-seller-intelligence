@@ -9,10 +9,8 @@ export interface PaymentMethodItem {
   totalItems: number;
 }
 
-export interface PaymentMethodResponse {
-  byPaymentMethod: PaymentMethodItem[];
-}
+export type PaymentMethodResponse = PaymentMethodItem[];
 
 export interface PaymentMethodParams {
-  period?: '7d' | '30d' | '90d' | '12m' | 'all';
+  period?: 'today' | '7d' | '30d' | '3m' | '6m' | 'month' | 'year' | 'all';
 }
