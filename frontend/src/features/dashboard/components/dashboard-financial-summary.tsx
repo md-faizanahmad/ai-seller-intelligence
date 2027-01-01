@@ -32,12 +32,8 @@ export function DashboardFinancialSummary({
               <p className="text-sm capitalize text-muted-foreground">
                 {status}
               </p>
-              {/* 
-              <p className="mt-1 text-xl font-semibold">
-                {numberFormatter.format(count)}
-              </p> */}
+
               <p className="mt-1 text-xl font-semibold tabular-nums">
-                {/* <AnimatedNumber value={count} /> */}
                 <AnimatedNumber
                   value={Number(count)}
                   duration={1800}
