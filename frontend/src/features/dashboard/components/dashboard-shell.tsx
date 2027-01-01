@@ -13,6 +13,7 @@ import {
   FileUp,
   RefreshCcw,
   MapPin,
+  CreditCard,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 
@@ -41,7 +42,11 @@ const navigation = [
     href: '/customer-location',
     icon: MapPin,
   },
-
+  {
+    label: 'Payment Method',
+    href: '/payment-method',
+    icon: CreditCard,
+  },
   {
     label: 'Analytics',
     href: '/analytics',
