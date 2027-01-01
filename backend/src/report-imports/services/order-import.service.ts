@@ -112,12 +112,24 @@ export class OrderImportService {
               marketplace: input.marketplace,
               externalOrderId,
               reportImportId: input.reportImportId,
+
               orderStatus: validation.status ?? undefined,
               orderDate: order.orderDate!,
+
               totalAmount:
                 order.totalAmount === null
                   ? null
                   : new Prisma.Decimal(order.totalAmount),
+
+              // Customer location
+              customerCity: order.customerCity,
+              customerState: order.customerState,
+              customerPostalCode: order.customerPostalCode,
+              customerCountry: order.customerCountry,
+
+              // Payment method
+              paymentMethod: order.paymentMethod,
+
               items: {
                 create: items,
               },
