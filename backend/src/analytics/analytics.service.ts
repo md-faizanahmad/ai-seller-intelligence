@@ -38,6 +38,22 @@ export class AnalyticsService {
     return this.breakdownService.getMarketplacePerformance(userId, period);
   }
 
+  // Customer location breakdown.
+  getCustomerLocation(
+    userId: string,
+    period: AnalyticsQueryDto['period'] = '30d',
+  ) {
+    return this.breakdownService.getCustomerLocation(userId, period);
+  }
+
+  // Payment method breakdown.
+  getPaymentMethod(
+    userId: string,
+    period: AnalyticsQueryDto['period'] = '30d',
+  ) {
+    return this.breakdownService.getPaymentMethod(userId, period);
+  }
+
   getTopProducts(userId: string, period: AnalyticsQueryDto['period'] = '30d') {
     return this.breakdownService.getTopProducts(userId, period);
   }
