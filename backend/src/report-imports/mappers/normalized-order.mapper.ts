@@ -18,10 +18,20 @@ export interface NormalizedOrderRow {
   externalOrderId: string | null;
   orderDate: Date | null;
   orderStatus: NormalizedOrderStatus;
+
   sellerSku: string | null;
   productName: string | null;
   quantity: number | null;
   unitPrice: number | null;
+
+  // Customer location
+  customerCity: string | null;
+  customerState: string | null;
+  customerPostalCode: string | null;
+  customerCountry: string | null;
+
+  // Payment
+  paymentMethod: string | null;
 }
 
 export interface NormalizedOrderResult {
@@ -193,6 +203,64 @@ export class NormalizedOrderMapper {
       'units ordered',
     ],
 
+    // Location
+    customerCity: ['ship-city', 'ship_city', 'ship city', 'customer city'],
+    customerState: ['ship-state', 'ship_state', 'ship state', 'customer state'],
+    customerPostalCode: [
+      'ship-postal-code',
+      'ship_pincode',
+      'ship pincode',
+      'customer pincode',
+    ],
+    customerCountry: [
+      'ship-country',
+      'ship_country',
+      'ship country',
+      'customer country',
+    ],
+
+    paymentMethod: [
+      // Generic
+      'payment method',
+      'payment_method',
+      'payment-method',
+      'payment type',
+      'payment_type',
+      'payment mode',
+      'payment_mode',
+      'payment option',
+      'payment type name',
+      'mode of payment',
+      'transaction type',
+      'transaction mode',
+
+      // COD variations
+      'cod',
+      'cash on delivery',
+      'cash on delivery flag',
+      'cash on delivery status',
+      'pay on delivery',
+      'payment on delivery',
+      'collect on delivery',
+      'cash payment',
+
+      // Prepaid / Online variations
+      'prepaid',
+      'prepaid status',
+      'online payment',
+      'online payment method',
+      'online transaction',
+      'digital payment',
+      'upi',
+      'credit card',
+      'debit card',
+      'net banking',
+      'internet banking',
+      'wallet',
+      'card payment',
+      'bank transfer',
+    ],
+
     unitPrice: [
       // Generic
       'item price',
@@ -247,21 +315,48 @@ export class NormalizedOrderMapper {
         value: row[columnIndexes.unitPrice],
       })),
     );
-
     const rows: NormalizedOrderRow[] = parsedFile.rows.map((row) => ({
       externalOrderId: this.parseText(
         this.getValue(row, columnIndexes.externalOrderId),
       ),
+
       orderDate: this.parseDate(this.getValue(row, columnIndexes.orderDate)),
+
       orderStatus: this.normalizeStatus(
         this.getValue(row, columnIndexes.orderStatus) ?? '',
       ),
+
       sellerSku: this.parseText(this.getValue(row, columnIndexes.sellerSku)),
+
       productName: this.parseText(
         this.getValue(row, columnIndexes.productName),
       ),
+
       quantity: this.parseQuantity(this.getValue(row, columnIndexes.quantity)),
+
       unitPrice: this.parsePrice(this.getValue(row, columnIndexes.unitPrice)),
+
+      // Customer location
+      customerCity: this.parseText(
+        this.getValue(row, columnIndexes.customerCity),
+      ),
+
+      customerState: this.parseText(
+        this.getValue(row, columnIndexes.customerState),
+      ),
+
+      customerPostalCode: this.parseText(
+        this.getValue(row, columnIndexes.customerPostalCode),
+      ),
+
+      customerCountry: this.parseText(
+        this.getValue(row, columnIndexes.customerCountry),
+      ),
+
+      // Payment method
+      paymentMethod: this.parseText(
+        this.getValue(row, columnIndexes.paymentMethod),
+      ),
     }));
 
     return {
