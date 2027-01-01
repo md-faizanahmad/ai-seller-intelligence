@@ -11,7 +11,7 @@ export default function PaymentMethodPage() {
       </div>
 
       <div className="rounded-xl border border-border bg-card p-4 sm:p-6">
-        <PaymentMethod period="30d" />
+        <PaymentMethod period="all" />
       </div>
     </div>
   );
