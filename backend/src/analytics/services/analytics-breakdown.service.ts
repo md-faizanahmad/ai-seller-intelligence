@@ -67,6 +67,101 @@ export class AnalyticsBreakdownService {
   }
 
   /**
+   * Returns delivered order counts and revenue grouped by customer location.
+   */
+  async getCustomerLocation(
+    userId: string,
+    period: AnalyticsQueryDto['period'] = '30d',
+  ) {
+    const { startDate, endDate } = getAnalyticsDateRange(period);
+
+    const where = {
+      userId,
+      orderStatus: OrderStatus.DELIVERED,
+      customerCity: { not: null },
+      customerState: { not: null },
+      ...(startDate &&
+        endDate && {
+          orderDate: {
+            gte: startDate,
+            lte: endDate,
+          },
+        }),
+    };
+
+    const [byCity, byState, byCountry] = await Promise.all([
+      this.prisma.order.groupBy({
+        by: ['customerCity'],
+        where,
+        _count: { _all: true },
+        _sum: { totalAmount: true },
+        orderBy: { _count: { id: 'desc' } },
+      }),
+
+      this.prisma.order.groupBy({
+        by: ['customerState'],
+        where,
+        _count: { _all: true },
+        _sum: { totalAmount: true },
+        orderBy: { _count: { id: 'desc' } },
+      }),
+
+      this.prisma.order.groupBy({
+        by: ['customerCountry'],
+        where: {
+          ...where,
+          customerCountry: { not: null },
+        },
+        _count: { _all: true },
+        _sum: { totalAmount: true },
+        orderBy: { _count: { id: 'desc' } },
+      }),
+    ]);
+
+    return {
+      byCity,
+      byState,
+      byCountry,
+    };
+  }
+
+  /**
+   * Returns delivered order counts and revenue grouped by payment method.
+   */
+  async getPaymentMethod(
+    userId: string,
+    period: AnalyticsQueryDto['period'] = '30d',
+  ) {
+    const { startDate, endDate } = getAnalyticsDateRange(period);
+    return this.prisma.order.groupBy({
+      by: ['paymentMethod'],
+      where: {
+        userId,
+        orderStatus: OrderStatus.DELIVERED,
+        paymentMethod: { not: null },
+        ...(startDate &&
+          endDate && {
+            orderDate: {
+              gte: startDate,
+              lte: endDate,
+            },
+          }),
+      },
+      _count: {
+        _all: true,
+      },
+      _sum: {
+        totalAmount: true,
+      },
+      orderBy: {
+        _count: {
+          id: 'desc',
+        },
+      },
+    });
+  }
+
+  /**
    * Returns the top 10 products ranked by delivered sales revenue.
    *
    * Products are identified using:
