@@ -38,6 +38,11 @@ export class ProductsService {
       where: { id, userId },
       include: {
         skus: true,
+        orderItems: {
+          select: {
+            sellerSku: true,
+          },
+        },
       },
     });
 
