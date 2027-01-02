@@ -65,11 +65,11 @@ export function AnalyticsCharts({ period }: { period: AnalyticsPeriod }) {
           </div>
         </ChartSection>
 
-        <ChartSection title="Expense Breakdown">
+        {/* <ChartSection title="Expense Breakdown">
           <div className="mx-auto w-full max-w-xl">
             <ExpenseBreakdownChart period={period} />
           </div>
-        </ChartSection>
+        </ChartSection> */}
       </div>
     </div>
   );
