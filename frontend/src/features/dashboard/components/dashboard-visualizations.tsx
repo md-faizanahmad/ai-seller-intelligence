@@ -80,12 +80,12 @@ export function DashboardVisualizations({
       </ChartSection>
 
       {/* Expense Breakdown */}
-      <ChartSection
+      {/* <ChartSection
         title="Expense Breakdown"
         description="Expenses grouped by category"
       >
         <ExpenseBreakdownChart period={period} />
-      </ChartSection>
+      </ChartSection> */}
     </>
   );
 }
