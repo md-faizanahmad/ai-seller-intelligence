@@ -291,6 +291,45 @@ export class NormalizedOrderMapper {
       'supplier price',
     ],
   };
+
+  private normalizePaymentMethod(value?: string): string | null {
+    if (!value?.trim()) return null;
+
+    const normalized = value
+      .trim()
+      .toLowerCase()
+      .replace(/[\s_-]+/g, ' ');
+
+    const prepaidMethods = [
+      'prepaid',
+      'online',
+      'online payment',
+      'digital payment',
+      'upi',
+      'credit card',
+      'debit card',
+      'net banking',
+      'internet banking',
+      'wallet',
+      'card payment',
+      'bank transfer',
+    ];
+
+    const codMethods = [
+      'cod',
+      'cash on delivery',
+      'pay on delivery',
+      'payment on delivery',
+      'collect on delivery',
+      'cash payment',
+    ];
+
+    if (prepaidMethods.includes(normalized)) return 'PREPAID';
+    if (codMethods.includes(normalized)) return 'COD';
+
+    return value.trim();
+  }
+
   mapRows(parsedFile: ParsedFile): NormalizedOrderResult {
     const columnIndexes = this.resolveColumns(parsedFile.headers);
 
@@ -354,7 +393,7 @@ export class NormalizedOrderMapper {
       ),
 
       // Payment method
-      paymentMethod: this.parseText(
+      paymentMethod: this.normalizePaymentMethod(
         this.getValue(row, columnIndexes.paymentMethod),
       ),
     }));
