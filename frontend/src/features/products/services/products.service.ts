@@ -6,6 +6,10 @@ export interface ProductSKU {
   costPrice: string | number;
 }
 
+export interface ProductOrderItem {
+  sellerSku: string | null;
+}
+
 export interface Product {
   id: string;
   name: string | null;
@@ -15,6 +19,7 @@ export interface Product {
   createdAt: string;
   updatedAt: string;
   skus: ProductSKU[];
+  orderItems: ProductOrderItem[];
 }
 
 export const getProducts = (): Promise<Product[]> => {
